@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel Sutradara — Local Cue Hub</title>
+  <style>
+    :root {
+      --bg: #080d0c;
+      --surface: #111817;
+      --surface-2: #16201e;
+      --surface-hover: #1c2825;
+      --border: #1e2d29;
+      --border-strong: #2b423c;
+      --text: #e8eeec;
+      --muted: #8ea09b;
+      --silver: #cbd5e1;
+      --emerald: #10b981;
+      --emerald-bg: rgba(16, 185, 129, 0.14);
+      --emerald-border: rgba(16, 185, 129, 0.45);
+      --emerald-text: #6ee7b7;
+      --live: #ef4444;
+      --live-bg: rgba(239, 68, 68, 0.16);
+      --live-border: rgba(239, 68, 68, 0.55);
+      --live-text: #fca5a5;
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.15);
+      --warn-border: rgba(245, 158, 11, 0.5);
+      --warn-text: #fcd34d;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at top right, rgba(16, 185, 129, 0.08), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: 14px 14px 36px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 980px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .btn-back {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--silver);
+      display: grid;
+      place-items: center;
+      text-decoration: none;
+      flex-shrink: 0;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn-back:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .title-group h1 {
+      font-size: 18px;
+      font-weight: 700;
+      color: #f4f7f6;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .title-group p {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+
+    .status-pill.online {
+      color: var(--emerald-text);
+      border-color: var(--emerald-border);
+    }
+
+    .status-pill.online .dot {
+      background: var(--emerald);
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18);
+    }
+
+    .status-pill.offline {
+      color: var(--live-text);
+      border-color: var(--live-border);
+    }
+
+    .status-pill.offline .dot {
+      background: var(--live);
+    }
+
+    .btn-ghost {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--silver);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .btn-ghost:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .btn-ghost.danger-confirm {
+      background: var(--live-bg);
+      border-color: var(--live-border);
+      color: var(--live-text);
+    }
+
+    /* Main workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (min-width: 860px) {
+      .workspace {
+        grid-template-columns: 1.25fr 0.9fr;
+      }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .panel-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* PGM / PRV Summary monitors */
+    .bus-summary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .monitor-box {
+      border-radius: 14px;
+      padding: 12px 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .monitor-box.pgm-active {
+      background: linear-gradient(150deg, rgba(239, 68, 68, 0.2), rgba(17, 24, 23, 0.95) 75%);
+      border-color: var(--live-border);
+    }
+
+    .monitor-box.prv-active {
+      background: linear-gradient(150deg, rgba(16, 185, 129, 0.18), rgba(17, 24, 23, 0.95) 75%);
+      border-color: var(--emerald-border);
+    }
+
+    .monitor-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .monitor-box.pgm-active .monitor-label {
+      color: var(--live-text);
+    }
+
+    .monitor-box.prv-active .monitor-label {
+      color: var(--emerald-text);
+    }
+
+    .monitor-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.6;
+    }
+
+    .monitor-box.pgm-active .monitor-dot,
+    .monitor-box.prv-active .monitor-dot {
+      opacity: 1;
+    }
+
+    .monitor-name {
+      font-size: 19px;
+      font-weight: 800;
+      color: #f4f7f6;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      letter-spacing: -0.02em;
+    }
+
+    .monitor-note {
+      font-size: 12px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Action Bar: CUT + Blackout */
+    .action-bar {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-cut {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #03150e;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding: 15px 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.25);
+      transition: transform 0.1s, opacity 0.15s, filter 0.15s;
+    }
+
+    .btn-cut:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .btn-cut:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-cut:disabled {
+      background: var(--surface-2);
+      color: #5b6d68;
+      border-color: var(--border);
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .kbd-hint {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(0, 0, 0, 0.22);
+      letter-spacing: 0.04em;
+    }
+
+    @media (max-width: 560px) {
+      .kbd-hint {
+        display: none;
+      }
+    }
+
+    .btn-blackout {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      background: var(--surface-2);
+      color: var(--silver);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 15px 12px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+    }
+
+    .btn-blackout:hover {
+      background: var(--live-bg);
+      border-color: var(--live-border);
+      color: var(--live-text);
+    }
+
+    .btn-blackout:active {
+      transform: scale(0.98);
+    }
+
+    /* Camera Grid */
+    .cam-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 480px) {
+      .cam-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .cam-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      transition: border-color 0.16s, background 0.16s;
+    }
+
+    .cam-card.is-live {
+      border-color: var(--live-border);
+      background: linear-gradient(165deg, rgba(239, 68, 68, 0.16), var(--surface-2) 70%);
+    }
+
+    .cam-card.is-prv {
+      border-color: var(--emerald-border);
+      background: linear-gradient(165deg, rgba(16, 185, 129, 0.15), var(--surface-2) 70%);
+    }
+
+    .cam-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cam-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .cam-meta {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 3px;
+    }
+
+    .ch-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .cam-online {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: #6b7d78;
+      font-weight: 600;
+    }
+
+    .cam-online .odot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #475569;
+    }
+
+    .cam-online.connected {
+      color: var(--emerald-text);
+    }
+
+    .cam-online.connected .odot {
+      background: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+    }
+
+    .cam-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: #f4f7f6;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cam-note {
+      font-size: 12px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cam-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .tally-badge {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #0d1413;
+      color: var(--muted);
+    }
+
+    .tally-badge.live {
+      background: var(--live);
+      border-color: var(--live);
+      color: #fff;
+    }
+
+    .tally-badge.prv {
+      background: var(--emerald-bg);
+      border-color: var(--emerald-border);
+      color: var(--emerald-text);
+    }
+
+    .icon-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0e1614;
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-hover);
+      color: var(--silver);
+      border-color: var(--border-strong);
+    }
+
+    .cam-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 7px;
+    }
+
+    .btn-cam {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      background: #0e1614;
+      color: var(--silver);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 10px 8px;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.08s;
+    }
+
+    .btn-cam:active {
+      transform: scale(0.97);
+    }
+
+    .btn-prv:hover {
+      border-color: var(--emerald-border);
+      color: var(--emerald-text);
+    }
+
+    .btn-prv.active {
+      background: var(--emerald);
+      border-color: var(--emerald);
+      color: #03150e;
+    }
+
+    .btn-pgm:hover {
+      border-color: var(--live-border);
+      color: var(--live-text);
+    }
+
+    .btn-pgm.active {
+      background: var(--live);
+      border-color: var(--live);
+      color: #fff;
+    }
+
+    .btn-ping {
+      padding: 10px 10px;
+      color: var(--muted);
+    }
+
+    .btn-ping:hover {
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .btn-ping.sent {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    /* Cue Panel */
+    .active-cue {
+      border-radius: 12px;
+      padding: 12px;
+      border: 1px dashed var(--border-strong);
+      background: #0c1312;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .active-cue.has-cue.level-info {
+      border-style: solid;
+      border-color: var(--emerald-border);
+      background: var(--emerald-bg);
+    }
+
+    .active-cue.has-cue.level-warn {
+      border-style: solid;
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
+    }
+
+    .active-cue.has-cue.level-urgent {
+      border-style: solid;
+      border-color: var(--live-border);
+      background: var(--live-bg);
+    }
+
+    .cue-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .active-cue.has-cue.level-info .cue-meta-row { color: var(--emerald-text); }
+    .active-cue.has-cue.level-warn .cue-meta-row { color: var(--warn-text); }
+    .active-cue.has-cue.level-urgent .cue-meta-row { color: var(--live-text); }
+
+    .cue-active-text {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .active-cue.has-cue .cue-active-text {
+      color: #f8fafc;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .field-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .seg-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--silver);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 11px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s, color 0.14s;
+      max-width: 140px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .seg-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .seg-btn.active {
+      background: var(--emerald-bg);
+      border-color: var(--emerald-border);
+      color: var(--emerald-text);
+    }
+
+    .seg-btn.level-warn.active {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .seg-btn.level-urgent.active {
+      background: var(--live-bg);
+      border-color: var(--live-border);
+      color: var(--live-text);
+    }
+
+    .two-col-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 480px) {
+      .two-col-meta {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .cue-form {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .cue-input {
+      width: 100%;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      background: #0c1312;
+      color: #f4f7f6;
+      font-family: inherit;
+      font-size: 14px;
+      padding: 11px 13px;
+      resize: vertical;
+      min-height: 62px;
+      max-height: 120px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .cue-input:focus {
+      border-color: var(--emerald);
+    }
+
+    .cue-input::placeholder {
+      color: #5b6d68;
+    }
+
+    .cue-send-row {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-send {
+      appearance: none;
+      border: none;
+      border-radius: 11px;
+      background: var(--emerald);
+      color: #03150e;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 11px 14px;
+      cursor: pointer;
+      transition: filter 0.14s, transform 0.08s;
+    }
+
+    .btn-send:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-send:active {
+      transform: scale(0.98);
+    }
+
+    .btn-clear {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      border-radius: 11px;
+      background: var(--surface-2);
+      color: var(--silver);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 11px 12px;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s;
+    }
+
+    .btn-clear:hover {
+      background: var(--surface-hover);
+    }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .quick-chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-2);
+      color: var(--silver);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 9px 10px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s, transform 0.08s;
+    }
+
+    .quick-chip:hover {
+      background: var(--surface-hover);
+      border-color: var(--emerald-border);
+      color: var(--emerald-text);
+    }
+
+    .quick-chip:active {
+      transform: scale(0.97);
+    }
+
+    .ping-all-btn {
+      width: 100%;
+      appearance: none;
+      border: 1px solid var(--warn-border);
+      border-radius: 11px;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: filter 0.14s, transform 0.08s;
+    }
+
+    .ping-all-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    .ping-all-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Rename modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 8, 7, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 40;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 390px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal h2 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #f4f7f6;
+    }
+
+    .modal-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .modal-field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .modal-input {
+      width: 100%;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      background: #0c1312;
+      color: #f4f7f6;
+      font-family: inherit;
+      font-size: 14px;
+      padding: 10px 12px;
+      outline: none;
+    }
+
+    .modal-input:focus {
+      border-color: var(--emerald);
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translate(-50%, 24px);
+      background: #172320;
+      border: 1px solid var(--border-strong);
+      color: #f4f7f6;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 999px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 60;
+      max-width: calc(100vw - 32px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .toast.err {
+      background: #2c1416;
+      border-color: var(--live-border);
+      color: var(--live-text);
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="/" class="btn-back" aria-label="Kembali ke Hub Utama" title="Kembali ke Hub Utama">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 18l-6-6 6-6"></path>
+          </svg>
+        </a>
+        <div class="title-group">
+          <h1>Panel Sutradara</h1>
+          <p id="clients-summary">Menyambung ke server lokal...</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <a href="/multiview" class="btn-ghost" title="Buka Monitor Multiview">Multiview</a>
+        <button type="button" class="btn-ghost" id="reset-btn" title="Matikan PGM dan bersihkan cue">Reset</button>
+        <div class="status-pill" id="conn-pill">
+          <span class="dot"></span>
+          <span id="conn-text">Offline</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Switcher Column -->
+      <section class="panel" aria-label="Switcher Tally Kamera">
+        <div class="panel-head">
+          <span class="panel-title">Switcher PGM / PRV</span>
+          <span class="panel-sub">Shortcut: 1–4 PRV • Space CUT</span>
+        </div>
+
+        <div class="bus-summary">
+          <div class="monitor-box" id="pgm-monitor">
+            <div class="monitor-label">
+              <span class="monitor-dot"></span>
+              <span>PGM • ON AIR</span>
+            </div>
+            <div class="monitor-name" id="pgm-name">OFF AIR</div>
+            <div class="monitor-note" id="pgm-note">Tidak ada kamera live</div>
+          </div>
+
+          <div class="monitor-box" id="prv-monitor">
+            <div class="monitor-label">
+              <span class="monitor-dot"></span>
+              <span>PRV • SIAP</span>
+            </div>
+            <div class="monitor-name" id="prv-name">KOSONG</div>
+            <div class="monitor-note" id="prv-note">Pilih kamera untuk siaga</div>
+          </div>
+        </div>
+
+        <div class="action-bar">
+          <button type="button" class="btn-cut" id="cut-btn">
+            <span>CUT (PRV ↔ PGM)</span>
+            <span class="kbd-hint">SPACE</span>
+          </button>
+          <button type="button" class="btn-blackout" id="blackout-btn">BLACKOUT</button>
+        </div>
+
+        <div class="cam-grid" id="cam-grid"></div>
+      </section>
+
+      <!-- Cue & Alert Column -->
+      <section class="panel" aria-label="Pesan Cue dan Panggilan">
+        <div class="panel-head">
+          <span class="panel-title">Pesan Cue Operator</span>
+          <button type="button" class="btn-ghost" id="ping-all-top" style="padding:5px 10px;">Ping Semua</button>
+        </div>
+
+        <div class="active-cue" id="active-cue-box">
+          <div class="cue-meta-row">
+            <span id="active-cue-meta">Tidak ada cue aktif</span>
+            <span id="active-cue-timer"></span>
+          </div>
+          <div class="cue-active-text" id="active-cue-text">Kirim instruksi singkat ke layar operator kamera.</div>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">Target Kamera</span>
+          <div class="seg-row" id="target-row"></div>
+        </div>       <div class="two-col-meta">
+          <div class="field-group">
+            <span class="field-label">Prioritas</span>
+            <div class="seg-row" id="level-row">
+              <button type="button" class="seg-btn active" data-level="info">Info</button>
+              <button type="button" class="seg-btn level-warn" data-level="warn">Perhatian</button>
+              <button type="button" class="seg-btn level-urgent" data-level="urgent">Urgent</button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <span class="field-label">Durasi Tampil</span>
+            <div class="seg-row" id="duration-row">
+              <button type="button" class="seg-btn" data-dur="0">Tetap</button>
+              <button type="button" class="seg-btn" data-dur="5">5d</button>
+              <button type="button" class="seg-btn active" data-dur="10">10d</button>
+              <button type="button" class="seg-btn" data-dur="20">20d</button>
+              <button type="button" class="seg-btn" data-dur="30">30d</button>
+            </div>
+          </div>
+        </div>
+
+        <form class="cue-form" id="cue-form">
+          <textarea
+            id="cue-input"
+            class="cue-input"
+            maxlength="160"
+            placeholder="Tulis instruksi singkat (contoh: Fokus ke pembicara kanan)..."
+          ></textarea>
+          <div class="cue-send-row">
+            <button type="submit" class="btn-send">Kirim Cue</button>
+            <button type="button" class="btn-clear" id="clear-cue-btn">Hapus Cue</button>
+          </div>
+        </form>
+
+        <div class="field-group">
+          <span class="field-label">Cue Cepat (Sekali Ketuk Langsung Kirim)</span>
+          <div class="quick-grid" id="quick-grid"></div>
+        </div>
+
+        <button type="button" class="ping-all-btn" id="ping-all-btn">
+          Kirim Ping Perhatian ke Semua Kamera
+        </button>
+      </section>
+    </div>
+  </main>
+
+  <!-- Rename Camera Modal -->
+  <div class="modal-backdrop" id="rename-modal" role="dialog" aria-modal="true" aria-labelledby="rename-title">
+    <form class="modal" id="rename-form">
+      <h2 id="rename-title">Ubah Nama Kamera</h2>
+      <div class="modal-field">
+        <label for="edit-name">Nama Kamera (maks. 24 karakter)</label>
+        <input type="text" id="edit-name" class="modal-input" maxlength="24" required />
+      </div>
+      <div class="modal-field">
+        <label for="edit-note">Catatan / Posisi (maks. 40 karakter)</label>
+        <input type="text" id="edit-note" class="modal-input" maxlength="40" placeholder="Contoh: Wide / Panggung" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-clear" id="cancel-rename-btn">Batal</button>
+        <button type="submit" class="btn-send">Simpan</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const QUICK_CUES = [
+      { label: 'Zoom In', text: 'ZOOM IN', level: 'info' },
+      { label: 'Zoom Out', text: 'ZOOM OUT', level: 'info' },
+      { label: 'Tahan Frame', text: 'TAHAN FRAME', level: 'warn' },
+      { label: 'Cek Fokus', text: 'CEK FOKUS', level: 'warn' },
+      { label: 'Pindah Angle', text: 'PINDAH ANGLE', level: 'info' },
+      { label: '30 Detik Lagi', text: '30 DETIK LAGI', level: 'warn' },
+      { label: 'Siap Take!', text: 'SIAP TAKE', level: 'urgent' },
+      { label: 'Stop / Cut', text: 'STOP / CUT', level: 'urgent' },
+    ];
+
+    const DEFAULT_CAMS = [
+      { id: 1, name: 'CAM 1', note: 'Wide / Utama' },
+      { id: 2, name: 'CAM 2', note: 'Medium' },
+      { id: 3, name: 'CAM 3', note: 'Close-Up' },
+      { id: 4, name: 'CAM 4', note: 'Angle Bebas' },
+    ];
+
+    let currentState = {
+      cameras: DEFAULT_CAMS,
+      pgmId: null,
+      prvId: 1,
+      cue: { id: 0, text: '', target: 'all', level: 'info', sentAt: 0, expiresAt: 0 },
+      onlineCams: {},
+      directors: 0,
+      multiviews: 0,
+      totalClients: 0,
+    };
+
+    let serverOffsetMs = 0;
+    let selectedTarget = 'all';
+    let selectedLevel = 'info';
+    let selectedDuration = 10;
+    let editingCamId = null;
+    let resetArmedTimer = null;
+    let toastTimer = null;
+
+    // Elements
+    const connPill = document.getElementById('conn-pill');
+    const connText = document.getElementById('conn-text');
+    const clientsSummary = document.getElementById('clients-summary');
+    const resetBtn = document.getElementById('reset-btn');
+    const pgmMonitor = document.getElementById('pgm-monitor');
+    const pgmName = document.getElementById('pgm-name');
+    const pgmNote = document.getElementById('pgm-note');
+    const prvMonitor = document.getElementById('prv-monitor');
+    const prvName = document.getElementById('prv-name');
+    const prvNote = document.getElementById('prv-note');
+    const cutBtn = document.getElementById('cut-btn');
+    const blackoutBtn = document.getElementById('blackout-btn');
+    const camGrid = document.getElementById('cam-grid');
+    const activeCueBox = document.getElementById('active-cue-box');
+    const activeCueMeta = document.getElementById('active-cue-meta');
+    const activeCueTimer = document.getElementById('active-cue-timer');
+    const activeCueText = document.getElementById('active-cue-text');
+    const targetRow = document.getElementById('target-row');
+    const levelRow = document.getElementById('level-row');
+    const durationRow = document.getElementById('duration-row');
+    const cueForm = document.getElementById('cue-form');
+    const cueInput = document.getElementById('cue-input');
+    const clearCueBtn = document.getElementById('clear-cue-btn');
+    const quickGrid = document.getElementById('quick-grid');
+    const pingAllBtn = document.getElementById('ping-all-btn');
+    const pingAllTop = document.getElementById('ping-all-top');
+    const renameModal = document.getElementById('rename-modal');
+    const renameForm = document.getElementById('rename-form');
+    const editName = document.getElementById('edit-name');
+    const editNote = document.getElementById('edit-note');
+    const cancelRenameBtn = document.getElementById('cancel-rename-btn');
+    const toastEl = document.getElementById('toast');
+
+    function showToast(msg, isError = false) {
+      toastEl.textContent = msg;
+      toastEl.classList.toggle('err', isError);
+      toastEl.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove('show');
+      }, 2200);
+    }
+
+    async function postApi(url, payload = {}) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast(data.error || `Gagal (${res.status})`, true);
+          return null;
+        }
+        if (data.state) {
+          applyState(data.state);
+        }
+        return data;
+      } catch {
+        showToast('Koneksi ke server terputus', true);
+        return null;
+      }
+    }
+
+    function setConnection(status, label) {
+      connPill.classList.remove('online', 'offline');
+      if (status === 'online') connPill.classList.add('online');
+      if (status === 'offline') connPill.classList.add('offline');
+      connText.textContent = label;
+    }
+
+    function findCam(id) {
+      return (currentState.cameras || []).find((c) => c.id === id) || null;
+    }
+
+    function targetLabel(target) {
+      if (!target || target === 'all') return 'SEMUA KAMERA';
+      const cam = findCam(Number(target));
+      return cam ? cam.name : `CAM ${target}`;
+    }
+
+    function createCamCard(cam) {
+      const card = document.createElement('div');
+      card.className = 'cam-card';
+      card.dataset.camId = String(cam.id);
+
+      const top = document.createElement('div');
+      top.className = 'cam-top';
+
+      const info = document.createElement('div');
+      info.className = 'cam-info';
+
+      const meta = document.createElement('div');
+      meta.className = 'cam-meta';
+
+      const ch = document.createElement('span');
+      ch.className = 'ch-label';
+      ch.textContent = `CH ${cam.id}`;
+
+      const online = document.createElement('span');
+      online.className = 'cam-online';
+      online.dataset.role = 'online';
+
+      const odot = document.createElement('span');
+      odot.className = 'odot';
+
+      const otext = document.createElement('span');
+      otext.dataset.role = 'online-text';
+      otext.textContent = 'Offline';
+
+      online.appendChild(odot);
+      online.appendChild(otext);
+      meta.appendChild(ch);
+      meta.appendChild(online);
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'cam-name';
+      nameEl.dataset.role = 'name';
+      nameEl.textContent = cam.name;
+
+      const noteEl = document.createElement('div');
+      noteEl.className = 'cam-note';
+      noteEl.dataset.role = 'note';
+      noteEl.textContent = cam.note || 'Siaga';
+
+      info.appendChild(meta);
+      info.appendChild(nameEl);
+      info.appendChild(noteEl);
+
+      const right = document.createElement('div');
+      right.className = 'cam-right';
+
+      const badge = document.createElement('span');
+      badge.className = 'tally-badge';
+      badge.dataset.role = 'badge';
+      badge.textContent = 'STBY';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'icon-btn';
+      editBtn.title = 'Ubah nama kamera';
+      editBtn.setAttribute('aria-label', `Ubah nama ${cam.name}`);
+      editBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
+      editBtn.addEventListener('click', () => openRenameModal(cam.id));
+
+      right.appendChild(badge);
+      right.appendChild(editBtn);
+
+      top.appendChild(info);
+      top.appendChild(right);
+
+      const actions = document.createElement('div');
+      actions.className = 'cam-actions';
+
+      const prvBtn = document.createElement('button');
+      prvBtn.type = 'button';
+      prvBtn.className = 'btn-cam btn-prv';
+      prvBtn.dataset.role = 'prv-btn';
+      prvBtn.textContent = 'PRV';
+      prvBtn.addEventListener('click', () => {
+        postApi('/api/prv', { id: cam.id });
+      });
+
+      const pgmBtn = document.createElement('button');
+      pgmBtn.type = 'button';
+      pgmBtn.className = 'btn-cam btn-pgm';
+      pgmBtn.dataset.role = 'pgm-btn';
+      pgmBtn.textContent = 'PGM';
+      pgmBtn.addEventListener('click', () => {
+        if (currentState.pgmId !== cam.id) {
+          postApi('/api/pgm', { id: cam.id, swap: true });
+        }
+      });
+
+      const pingBtn = document.createElement('button');
+      pingBtn.type = 'button';
+      pingBtn.className = 'btn-cam btn-ping';
+      pingBtn.textContent = 'Ping';
+      pingBtn.title = 'Kirim sinyal kedip & getar ke kamera ini';
+      pingBtn.addEventListener('click', async () => {
+        const res = await postApi('/api/ping', { target: String(cam.id) });
+        if (res) {
+          pingBtn.classList.add('sent');
+          pingBtn.textContent = 'OK';
+          showToast(`Ping terkirim ke ${findCam(cam.id)?.name || 'kamera'}`);
+          setTimeout(() => {
+            pingBtn.classList.remove('sent');
+            pingBtn.textContent = 'Ping';
+          }, 900);
+        }
+      });
+
+      actions.appendChild(prvBtn);
+      actions.appendChild(pgmBtn);
+      actions.appendChild(pingBtn);
+
+      card.appendChild(top);
+      card.appendChild(actions);
+      return card;
+    }
+
+    function ensureCamCards(cameras) {
+      const existing = Array.from(camGrid.children).map((el) => el.dataset.camId);
+      const next = cameras.map((c) => String(c.id));
+      if (existing.length === next.length && existing.every((id, i) => id === next[i])) {
+        return;
+      }
+      camGrid.innerHTML = '';
+      cameras.forEach((cam) => camGrid.appendChild(createCamCard(cam)));
+    }
+
+    function renderTargetButtons(cameras) {
+      const options = [
+        { value: 'all', label: 'Semua' },
+        ...cameras.map((c) => ({ value: String(c.id), label: c.name })),
+      ];
+
+      targetRow.innerHTML = '';
+      options.forEach((opt) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'seg-btn';
+        if (selectedTarget === opt.value) btn.classList.add('active');
+        btn.textContent = opt.label;
+        btn.addEventListener('click', () => {
+          selectedTarget = opt.value;
+          Array.from(targetRow.children).forEach((el, idx) => {
+            el.classList.toggle('active', options[idx].value === selectedTarget);
+          });
+        });
+        targetRow.appendChild(btn);
+      });
+    }
+
+    function renderQuickCues() {
+      quickGrid.innerHTML = '';
+      QUICK_CUES.forEach((qc) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'quick-chip';
+        btn.textContent = qc.label;
+        btn.addEventListener('click', async () => {
+          const res = await postApi('/api/cue', {
+            text: qc.text,
+            target: selectedTarget,
+            level: qc.level,
+            durationSec: selectedDuration,
+          });
+          if (res) {
+            showToast(`Cue "${qc.text}" → ${targetLabel(selectedTarget)}`);
+          }
+        });
+        quickGrid.appendChild(btn);
+      });
+    }
+
+    function updateCueBanner() {
+      const cue = currentState.cue;
+      activeCueBox.classList.remove('has-cue', 'level-info', 'level-warn', 'level-urgent');
+
+      if (!cue || !cue.text) {
+        activeCueMeta.textContent = 'Tidak ada cue aktif';
+        activeCueTimer.textContent = '';
+        activeCueText.textContent = 'Kirim instruksi singkat ke layar operator kamera.';
+        return;
+      }
+
+      const nowServer = Date.now() + serverOffsetMs;
+      let remainText = 'TETAP';
+      if (cue.expiresAt && cue.expiresAt > 0) {
+        const remSec = Math.ceil((cue.expiresAt - nowServer) / 1000);
+        if (remSec <= 0) {
+          activeCueMeta.textContent = 'Tidak ada cue aktif';
+          activeCueTimer.textContent = '';
+          activeCueText.textContent = 'Cue sebelumnya sudah selesai.';
+          return;
+        }
+        remainText = `${remSec}d lagi`;
+      }
+
+      const lvl = ['info', 'warn', 'urgent'].includes(cue.level) ? cue.level : 'info';
+      const lvlName = lvl === 'urgent' ? 'URGENT' : lvl === 'warn' ? 'PERHATIAN' : 'INFO';
+      activeCueBox.classList.add('has-cue', `level-${lvl}`);
+      activeCueMeta.textContent = `${lvlName} → ${targetLabel(cue.target)}`;
+      activeCueTimer.textContent = remainText;
+      activeCueText.textContent = cue.text;
+    }
+
+    function applyState(snapshot) {
+      if (typeof snapshot.serverTime === 'number') {
+        serverOffsetMs = snapshot.serverTime - Date.now();
+      }
+      currentState = snapshot;
+      const cameras = Array.isArray(snapshot.cameras) ? snapshot.cameras : DEFAULT_CAMS;
+
+      ensureCamCards(cameras);
+      renderTargetButtons(cameras);
+
+      const onlineCams = snapshot.onlineCams || {};
+      const activeCamScreens = Object.values(onlineCams).reduce((a, b) => a + (Number(b) || 0), 0);
+      clientsSummary.textContent = `${activeCamScreens} kamera online • ${snapshot.directors || 0} sutradara • ${snapshot.multiviews || 0} multiview`;
+
+      // PGM / PRV monitor bars
+      const pgmCam = findCam(snapshot.pgmId);
+      const prvCam = findCam(snapshot.prvId);
+
+      pgmMonitor.classList.toggle('pgm-active', Boolean(pgmCam));
+      pgmName.textContent = pgmCam ? pgmCam.name : 'OFF AIR';
+      pgmNote.textContent = pgmCam ? (pgmCam.note || `Channel ${pgmCam.id}`) : 'Tidak ada kamera live';
+
+      prvMonitor.classList.toggle('prv-active', Boolean(prvCam));
+      prvName.textContent = prvCam ? prvCam.name : 'KOSONG';
+      prvNote.textContent = prvCam ? (prvCam.note || `Channel ${prvCam.id}`) : 'Pilih kamera untuk siaga';
+
+      cutBtn.disabled = !prvCam;
+
+      // Update camera cards
+      cameras.forEach((cam) => {
+        const card = camGrid.querySelector(`[data-cam-id="${cam.id}"]`);
+        if (!card) return;
+
+        const isLive = snapshot.pgmId === cam.id;
+        const isPrv = snapshot.prvId === cam.id;
+        card.classList.toggle('is-live', isLive);
+        card.classList.toggle('is-prv', !isLive && isPrv);
+
+        card.querySelector('[data-role="name"]').textContent = cam.name;
+        card.querySelector('[data-role="note"]').textContent = cam.note || 'Siaga';
+
+        const count = Number(onlineCams[String(cam.id)]) || 0;
+        const onlineEl = card.querySelector('[data-role="online"]');
+        onlineEl.classList.toggle('connected', count > 0);
+        card.querySelector('[data-role="online-text"]').textContent = count > 0 ? `${count} aktif` : 'Offline';
+const badge = card.querySelector('[data-role="badge"]');
+        badge.classList.remove('live', 'prv');
+        if (isLive) {
+          badge.classList.add('live');
+          badge.textContent = 'LIVE';
+        } else if (isPrv) {
+          badge.classList.add('prv');
+          badge.textContent = 'PRV';
+        } else {
+          badge.textContent = 'STBY';
+        }
+
+        card.querySelector('[data-role="prv-btn"]').classList.toggle('active', isPrv);
+        card.querySelector('[data-role="pgm-btn"]').classList.toggle('active', isLive);
+      });
+
+      updateCueBanner();
+    }
+
+    function openRenameModal(camId) {
+      const cam = findCam(camId);
+      if (!cam) return;
+      editingCamId = cam.id;
+      document.getElementById('rename-title').textContent = `Ubah Nama CH ${cam.id}`;
+      editName.value = cam.name || '';
+      editNote.value = cam.note || '';
+      renameModal.classList.add('open');
+      setTimeout(() => editName.focus(), 50);
+    }
+
+    function closeRenameModal() {
+      editingCamId = null;
+      renameModal.classList.remove('open');
+    }
+
+    // Event bindings
+    cutBtn.addEventListener('click', () => {
+      if (currentState.prvId !== null) {
+        postApi('/api/cut');
+      }
+    });
+
+    blackoutBtn.addEventListener('click', async () => {
+      const res = await postApi('/api/blackout', { clearPrv: false });
+      if (res) showToast('PGM dimatikan (Blackout)');
+    });
+
+    resetBtn.addEventListener('click', async () => {
+      if (!resetBtn.classList.contains('danger-confirm')) {
+        resetBtn.classList.add('danger-confirm');
+        resetBtn.textContent = 'Yakin Reset?';
+        if (resetArmedTimer) clearTimeout(resetArmedTimer);
+        resetArmedTimer = setTimeout(() => {
+          resetBtn.classList.remove('danger-confirm');
+          resetBtn.textContent = 'Reset';
+        }, 3000);
+        return;
+      }
+      if (resetArmedTimer) clearTimeout(resetArmedTimer);
+      resetBtn.classList.remove('danger-confirm');
+      resetBtn.textContent = 'Reset';
+      const res = await postApi('/api/reset');
+      if (res) showToast('Status switcher & cue di-reset');
+    });
+
+    levelRow.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-level]');
+      if (!btn) return;
+      selectedLevel = btn.dataset.level;
+      Array.from(levelRow.children).forEach((el) => {
+        el.classList.toggle('active', el.dataset.level === selectedLevel);
+      });
+    });
+
+    durationRow.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-dur]');
+      if (!btn) return;
+      selectedDuration = Number(btn.dataset.dur);
+      Array.from(durationRow.children).forEach((el) => {
+        el.classList.toggle('active', Number(el.dataset.dur) === selectedDuration);
+      });
+    });
+
+    cueForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = cueInput.value.trim();
+      if (!text) {
+        showToast('Tulis pesan cue dulu', true);
+        cueInput.focus();
+        return;
+      }
+      const res = await postApi('/api/cue', {
+        text,
+        target: selectedTarget,
+        level: selectedLevel,
+        durationSec: selectedDuration,
+      });
+      if (res) {
+        cueInput.value = '';
+        showToast(`Cue terkirim ke ${targetLabel(selectedTarget)}`);
+      }
+    });
+
+    cueInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        cueForm.requestSubmit();
+      }
+    });
+
+    clearCueBtn.addEventListener('click', async () => {
+      const res = await postApi('/api/cue/clear');
+      if (res) showToast('Cue dihapus dari layar kamera');
+    });
+
+    async function sendPingAll() {
+      const res = await postApi('/api/ping', { target: 'all' });
+      if (res) showToast('Ping terkirim ke semua kamera');
+    }
+
+    pingAllBtn.addEventListener('click', sendPingAll);
+    pingAllTop.addEventListener('click', sendPingAll);
+
+    renameForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!editingCamId) return;
+      const name = editName.value.trim();
+      if (!name) return;
+      const res = await postApi('/api/camera/rename', {
+        id: editingCamId,
+        name,
+        note: editNote.value.trim(),
+      });
+      if (res) {
+        closeRenameModal();
+        showToast('Nama kamera diperbarui');
+      }
+    });
+
+    cancelRenameBtn.addEventListener('click', closeRenameModal);
+    renameModal.addEventListener('click', (e) => {
+      if (e.target === renameModal) closeRenameModal();
+    });
+
+    // Keyboard shortcuts (laptop)
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && renameModal.classList.contains('open')) {
+        closeRenameModal();
+        return;
+      }
+      const tag = (document.activeElement && document.activeElement.tagName || '').toUpperCase();
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || renameModal.classList.contains('open')) {
+        return;
+      }
+      if (e.code === 'Space' && tag !== 'BUTTON') {
+        e.preventDefault();
+        if (currentState.prvId !== null) postApi('/api/cut');
+        return;
+      }
+      if (['1', '2', '3', '4'].includes(e.key)) {
+        postApi('/api/prv', { id: Number(e.key) });
+      }
+    });
+
+    // Countdown tick for expiring cues
+    setInterval(() => {
+      if (currentState.cue && currentState.cue.text && currentState.cue.expiresAt > 0) {
+        updateCueBanner();
+      }
+    }, 400);
+
+    // Init
+    renderQuickCues();
+    applyState(currentState);
+
+    function connectSSE() {
+      const es = new EventSource('/api/events?role=director');
+      es.onopen = () => setConnection('online', 'Terhubung');
+      es.onmessage = (event) => {
+        try {
+          applyState(JSON.parse(event.data));
+        } catch {
+          // Abaikan payload rusak
+        }
+      };
+      es.onerror = () => setConnection('offline', 'Menyambung...');
+    }
+
+    connectSSE();
+  </script>
+</body>
+</html>

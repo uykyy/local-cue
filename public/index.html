@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local Cue &amp; Control Hub</title>
+  <style>
+    :root {
+      --bg: #080d0c;
+      --surface: #111817;
+      --surface-hover: #16201f;
+      --border: #1e2d29;
+      --border-strong: #2b423c;
+      --text: #e8eeec;
+      --muted: #8ea09b;
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --emerald-text: #6ee7b7;
+      --live: #ef4444;
+      --live-soft: rgba(239, 68, 68, 0.16);
+      --live-text: #fca5a5;
+      --silver: #cbd5e1;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at top right, rgba(16, 185, 129, 0.08), transparent 42%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: 20px 16px 32px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    header {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 4px;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: var(--emerald-soft);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      display: grid;
+      place-items: center;
+      color: var(--emerald-text);
+      flex-shrink: 0;
+    }
+
+    h1 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #f4f7f6;
+      line-height: 1.2;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .conn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .conn-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+
+    .conn-pill.online {
+      color: var(--emerald-text);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .conn-pill.online .conn-dot {
+      background: var(--emerald);
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18);
+    }
+
+    .conn-pill.offline {
+      color: var(--live-text);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .conn-pill.offline .conn-dot {
+      background: var(--live);
+    }
+
+    .share-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+
+    .share-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .share-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .share-url {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--silver);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .btn-copy {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: #172320;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .btn-copy:hover {
+      background: #1d2c28;
+    }
+
+    .btn-copy.copied {
+      background: var(--emerald-soft);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: var(--emerald-text);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .section-meta {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .role-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-decoration: none;
+      color: inherit;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .card:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .card:active {
+      transform: scale(0.99);
+    }
+
+    .card-director {
+      border-color: rgba(16, 185, 129, 0.38);
+      background: linear-gradient(160deg, rgba(16, 185, 129, 0.12), var(--surface) 60%);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .icon-box {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: #172220;
+      border: 1px solid var(--border);
+      color: var(--silver);
+      flex-shrink: 0;
+    }
+
+    .card-director .icon-box {
+      background: var(--emerald-soft);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: var(--emerald-text);
+    }
+
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #f4f7f6;
+      margin-bottom: 4px;
+    }
+
+    .card-desc {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #0d1413;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .pill.live {
+      background: var(--live-soft);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: var(--live-text);
+    }
+
+    .pill.prv {
+      background: var(--emerald-soft);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: var(--emerald-text);
+    }
+
+    .pill.active-count {
+      background: rgba(203, 213, 225, 0.1);
+      border-color: rgba(203, 213, 225, 0.25);
+      color: var(--silver);
+    }
+
+    .cam-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .cam-card {
+      gap: 10px;
+      padding: 16px;
+      min-height: 112px;
+      justify-content: space-between;
+    }
+
+    .cam-card.is-live {
+      border-color: rgba(239, 68, 68, 0.6);
+      background: linear-gradient(165deg, rgba(239, 68, 68, 0.13), var(--surface) 68%);
+    }
+
+    .cam-card.is-prv {
+      border-color: rgba(16, 185, 129, 0.55);
+      background: linear-gradient(165deg, rgba(16, 185, 129, 0.12), var(--surface) 68%);
+    }
+
+    .cam-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cam-id {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .cam-name {
+      font-size: 18px;
+      font-weight: 700;
+      color: #f4f7f6;
+      letter-spacing: -0.01em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cam-note {
+      font-size: 12px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cam-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .online-ind {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .online-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #475569;
+    }
+
+    .online-ind.connected {
+      color: var(--emerald-text);
+    }
+
+    .online-ind.connected .online-dot {
+      background: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+    }
+
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: #667874;
+      padding-top: 4px;
+    }
+
+    @media (max-width: 520px) {
+      .role-grid {
+        grid-template-columns: 1fr;
+      }
+      .cam-name {
+        font-size: 16px;
+      }
+      .card {
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="top-bar">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M5.6 5.6a9 9 0 0 0 0 12.8"></path>
+              <path d="M18.4 5.6a9 9 0 0 1 0 12.8"></path>
+            </svg>
+          </div>
+          <div>
+            <h1>Local Cue &amp; Control Hub</h1>
+            <p class="subtitle">Pilih peran perangkat untuk tally light &amp; cue multi-kamera lokal</p>
+          </div>
+        </div>
+        <div class="conn-pill" id="conn-pill">
+          <span class="conn-dot"></span>
+          <span id="conn-text">Menyambung...</span>
+        </div>
+      </div>
+
+      <div class="share-bar">
+        <div class="share-info">
+          <span class="share-label">Alamat untuk perangkat lain (Wi-Fi yang sama)</span>
+          <span class="share-url" id="share-url">-</span>
+        </div>
+        <button type="button" class="btn-copy" id="copy-btn">Salin</button>
+      </div>
+    </header>
+
+    <section aria-label="Peran Kontrol Utama">
+      <div class="section-head">
+        <span class="section-title">Kontrol &amp; Monitoring</span>
+        <span class="section-meta" id="total-clients">0 perangkat terhubung</span>
+      </div>
+      <div class="role-grid">
+        <a class="card card-director" href="/director">
+          <div class="card-top">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="4" y1="6" x2="20" y2="6"></line>
+                <line x1="4" y1="12" x2="20" y2="12"></line>
+                <line x1="4" y1="18" x2="20" y2="18"></line>
+                <circle cx="9" cy="6" r="2" fill="currentColor"></circle>
+                <circle cx="15" cy="12" r="2" fill="currentColor"></circle>
+                <circle cx="11" cy="18" r="2" fill="currentColor"></circle>
+              </svg>
+            </div>
+            <span class="pill" id="director-count">0 online</span>
+          </div>
+          <div>
+            <div class="card-title">Panel Sutradara</div>
+            <p class="card-desc">Atur PGM / PRV, tombol CUT, kirim pesan cue, ping, dan ubah nama kamera.</p>
+          </div>
+        </a>
+
+        <a class="card" href="/multiview">
+          <div class="card-top">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="8" height="8" rx="2"></rect>
+                <rect x="13" y="3" width="8" height="8" rx="2"></rect>
+                <rect x="3" y="13" width="8" height="8" rx="2"></rect>
+                <rect x="13" y="13" width="8" height="8" rx="2"></rect>
+              </svg>
+            </div>
+            <span class="pill" id="mv-count">0 online</span>
+          </div>
+          <div>
+            <div class="card-title">Monitor Multiview</div>
+            <p class="card-desc">Ringkasan tally 2×2 &amp; cue aktif untuk laptop, tablet, atau browser dock OBS.</p>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <section aria-label="Pilih Layar Kamera">
+      <div class="section-head">
+        <span class="section-title">Operator Kamera (Layar Tally)</span>
+        <span class="section-meta">Buka di HP masing-masing kameramen</span>
+      </div>
+      <div class="cam-grid" id="cam-grid"></div>
+    </section>
+
+    <footer>
+      Local Cue Hub • Sinkronisasi Real-Time SSE (Tanpa Internet)
+    </footer>
+  </main>
+
+  <script>
+    const DEFAULT_CAMS = [
+      { id: 1, name: 'CAM 1', note: 'Wide / Utama' },
+      { id: 2, name: 'CAM 2', note: 'Medium' },
+      { id: 3, name: 'CAM 3', note: 'Close-Up' },
+      { id: 4, name: 'CAM 4', note: 'Angle Bebas' },
+    ];
+
+    const connPill = document.getElementById('conn-pill');
+    const connText = document.getElementById('conn-text');
+    const shareUrl = document.getElementById('share-url');
+    const copyBtn = document.getElementById('copy-btn');
+    const totalClientsEl = document.getElementById('total-clients');
+    const directorCountEl = document.getElementById('director-count');
+    const mvCountEl = document.getElementById('mv-count');
+    const camGrid = document.getElementById('cam-grid');
+
+    const baseUrl = window.location.origin;
+    shareUrl.textContent = baseUrl;
+
+    function fallbackCopy(text, onDone) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        onDone();
+      } catch {
+        // Biarkan user menyalin manual bila diblokir browser
+      }
+      document.body.removeChild(ta);
+    }
+
+    copyBtn.addEventListener('click', () => {
+      const onDone = () => {
+        copyBtn.textContent = 'Disalin';
+        copyBtn.classList.add('copied');
+        setTimeout(() => {
+          copyBtn.textContent = 'Salin';
+          copyBtn.classList.remove('copied');
+        }, 1600);
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(baseUrl).then(onDone).catch(() => fallbackCopy(baseUrl, onDone));
+      } else {
+        fallbackCopy(baseUrl, onDone);
+      }
+    });
+
+    function setConnection(status, label) {
+      connPill.classList.remove('online', 'offline');
+      if (status === 'online') connPill.classList.add('online');
+      if (status === 'offline') connPill.classList.add('offline');
+      connText.textContent = label;
+    }
+
+    function createCamCard(cam) {
+      const a = document.createElement('a');
+      a.className = 'card cam-card';
+      a.href = `/cam?id=${cam.id}`;
+      a.dataset.camId = String(cam.id);
+
+      const top = document.createElement('div');
+      const head = document.createElement('div');
+      head.className = 'cam-head';
+
+      const idLabel = document.createElement('span');
+      idLabel.className = 'cam-id';
+      idLabel.textContent = `CH ${cam.id}`;
+
+      const badge = document.createElement('span');
+      badge.className = 'pill';
+      badge.dataset.role = 'badge';
+      badge.textContent = 'STBY';
+
+      head.appendChild(idLabel);
+      head.appendChild(badge);
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'cam-name';
+      nameEl.dataset.role = 'name';
+      nameEl.textContent = cam.name;
+
+      const noteEl = document.createElement('div');
+      noteEl.className = 'cam-note';
+      noteEl.dataset.role = 'note';
+      noteEl.textContent = cam.note || 'Siaga';
+
+      top.appendChild(head);
+      top.appendChild(nameEl);
+      top.appendChild(noteEl);
+
+      const foot = document.createElement('div');
+      foot.className = 'cam-foot';
+
+      const onlineWrap = document.createElement('span');
+      onlineWrap.className = 'online-ind';
+      onlineWrap.dataset.role = 'online-wrap';
+
+      const dot = document.createElement('span');
+      dot.className = 'online-dot';
+
+      const onlineText = document.createElement('span');
+      onlineText.dataset.role = 'online-text';
+      onlineText.textContent = 'Offline';
+
+      onlineWrap.appendChild(dot);
+      onlineWrap.appendChild(onlineText);
+
+      const openHint = document.createElement('span');
+      openHint.textContent = 'Buka Tally';
+
+      foot.appendChild(onlineWrap);
+      foot.appendChild(openHint);
+
+      a.appendChild(top);
+      a.appendChild(foot);
+      return a;
+    }
+
+    function ensureCamCards(cameras) {
+      const existingIds = Array.from(camGrid.children).map((el) => el.dataset.camId);
+      const nextIds = cameras.map((c) => String(c.id));
+      if (existingIds.length === nextIds.length && existingIds.every((id, i) => id === nextIds[i])) {
+        return;
+      }
+      camGrid.innerHTML = '';
+      cameras.forEach((cam) => camGrid.appendChild(createCamCard(cam)));
+    }
+
+    function updateCountPill(el, count) {
+      el.textContent = `${count} online`;
+      el.classList.toggle('active-count', count > 0);
+    }
+
+    function renderState(snapshot) {
+      const cameras = Array.isArray(snapshot.cameras) ? snapshot.cameras : DEFAULT_CAMS;
+      ensureCamCards(cameras);
+
+      const total = Number(snapshot.totalClients) || 0;
+      const directors = Number(snapshot.directors) || 0;
+      const multiviews = Number(snapshot.multiviews) || 0;
+      const onlineCams = snapshot.onlineCams || {};
+
+      totalClientsEl.textContent = `${total} perangkat terhubung`;
+      updateCountPill(directorCountEl, directors);
+      updateCountPill(mvCountEl, multiviews);
+
+      cameras.forEach((cam) => {
+        const card = camGrid.querySelector(`[data-cam-id="${cam.id}"]`);
+        if (!card) return;
+
+        const isLive = snapshot.pgmId === cam.id;
+        const isPrv = snapshot.prvId === cam.id;
+        card.classList.toggle('is-live', isLive);
+        card.classList.toggle('is-prv', !isLive && isPrv);
+
+        const badge = card.querySelector('[data-role="badge"]');
+        badge.classList.remove('live', 'prv');
+        if (isLive) {
+          badge.classList.add('live');
+          badge.textContent = 'LIVE';
+        } else if (isPrv) {
+          badge.classList.add('prv');
+          badge.textContent = 'PRV';
+        } else {
+          badge.textContent = 'STBY';
+        }
+
+        card.querySelector('[data-role="name"]').textContent = cam.name;
+        card.querySelector('[data-role="note"]').textContent = cam.note || 'Siaga';
+
+        const count = Number(onlineCams[String(cam.id)]) || 0;
+        const onlineWrap = card.querySelector('[data-role="online-wrap"]');
+        const onlineText = card.querySelector('[data-role="online-text"]');
+        onlineWrap.classList.toggle('connected', count > 0);
+        onlineText.textContent = count > 0 ? `${count} layar aktif` : 'Offline';
+      });
+    }
+
+    ensureCamCards(DEFAULT_CAMS);
+
+    function connectSSE() {
+      const es = new EventSource('/api/events?role=viewer');
+
+      es.onopen = () => {
+        setConnection('online', 'Terhubung');
+      };
+
+      es.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+cat << 'EOF' > ~/local-cue/public/index.html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local Cue &amp; Control Hub</title>
+  <style>
+    :root {
+      --bg: #080d0c;
+      --surface: #111817;
+      --surface-hover: #16201f;
+      --border: #1e2d29;
+      --border-strong: #2b423c;
+      --text: #e8eeec;
+      --muted: #8ea09b;
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --emerald-text: #6ee7b7;
+      --live: #ef4444;
+      --live-soft: rgba(239, 68, 68, 0.16);
+      --live-text: #fca5a5;
+      --silver: #cbd5e1;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at top right, rgba(16, 185, 129, 0.08), transparent 42%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: 20px 16px 32px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    header {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 4px;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: var(--emerald-soft);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      display: grid;
+      place-items: center;
+      color: var(--emerald-text);
+      flex-shrink: 0;
+    }
+
+    h1 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #f4f7f6;
+      line-height: 1.2;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .conn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .conn-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+
+    .conn-pill.online {
+      color: var(--emerald-text);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .conn-pill.online .conn-dot {
+      background: var(--emerald);
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18);
+    }
+
+    .conn-pill.offline {
+      color: var(--live-text);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .conn-pill.offline .conn-dot {
+      background: var(--live);
+    }
+
+    .share-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+
+    .share-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .share-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .share-url {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--silver);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .btn-copy {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: #172320;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .btn-copy:hover {
+      background: #1d2c28;
+    }
+
+    .btn-copy.copied {
+      background: var(--emerald-soft);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: var(--emerald-text);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .section-meta {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .role-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-decoration: none;
+      color: inherit;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .card:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .card:active {
+      transform: scale(0.99);
+    }
+
+    .card-director {
+      border-color: rgba(16, 185, 129, 0.38);
+      background: linear-gradient(160deg, rgba(16, 185, 129, 0.12), var(--surface) 60%);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .icon-box {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: #172220;
+      border: 1px solid var(--border);
+      color: var(--silver);
+      flex-shrink: 0;
+    }
+
+    .card-director .icon-box {
+      background: var(--emerald-soft);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: var(--emerald-text);
+    }
+
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #f4f7f6;
+      margin-bottom: 4px;
+    }
+
+    .card-desc {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #0d1413;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .pill.live {
+      background: var(--live-soft);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: var(--live-text);
+    }
+
+    .pill.prv {
+      background: var(--emerald-soft);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: var(--emerald-text);
+    }
+
+    .pill.active-count {
+      background: rgba(203, 213, 225, 0.1);
+      border-color: rgba(203, 213, 225, 0.25);
+      color: var(--silver);
+    }
+
+    .cam-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .cam-card {
+      gap: 10px;
+      padding: 16px;
+      min-height: 112px;
+      justify-content: space-between;
+    }
+
+    .cam-card.is-live {
+      border-color: rgba(239, 68, 68, 0.6);
+      background: linear-gradient(165deg, rgba(239, 68, 68, 0.13), var(--surface) 68%);
+    }
+
+    .cam-card.is-prv {
+      border-color: rgba(16, 185, 129, 0.55);
+      background: linear-gradient(165deg, rgba(16, 185, 129, 0.12), var(--surface) 68%);
+    }
+
+    .cam-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cam-id {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .cam-name {
+      font-size: 18px;
+      font-weight: 700;
+      color: #f4f7f6;
+      letter-spacing: -0.01em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cam-note {
+      font-size: 12px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cam-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .online-ind {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .online-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #475569;
+    }
+
+    .online-ind.connected {
+      color: var(--emerald-text);
+    }
+
+    .online-ind.connected .online-dot {
+      background: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+    }
+
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: #667874;
+      padding-top: 4px;
+    }
+
+    @media (max-width: 520px) {
+      .role-grid {
+        grid-template-columns: 1fr;
+      }
+      .cam-name {
+        font-size: 16px;
+      }
+      .card {
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="top-bar">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M5.6 5.6a9 9 0 0 0 0 12.8"></path>
+              <path d="M18.4 5.6a9 9 0 0 1 0 12.8"></path>
+            </svg>
+          </div>
+          <div>
+            <h1>Local Cue &amp; Control Hub</h1>
+            <p class="subtitle">Pilih peran perangkat untuk tally light &amp; cue multi-kamera lokal</p>
+          </div>
+        </div>
+        <div class="conn-pill" id="conn-pill">
+          <span class="conn-dot"></span>
+          <span id="conn-text">Menyambung...</span>
+        </div>
+      </div>
+
+      <div class="share-bar">
+        <div class="share-info">
+          <span class="share-label">Alamat untuk perangkat lain (Wi-Fi yang sama)</span>
+          <span class="share-url" id="share-url">-</span>
+        </div>
+        <button type="button" class="btn-copy" id="copy-btn">Salin</button>
+      </div>
+    </header>
+
+    <section aria-label="Peran Kontrol Utama">
+      <div class="section-head">
+        <span class="section-title">Kontrol &amp; Monitoring</span>
+        <span class="section-meta" id="total-clients">0 perangkat terhubung</span>
+      </div>
+      <div class="role-grid">
+        <a class="card card-director" href="/director">
+          <div class="card-top">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="4" y1="6" x2="20" y2="6"></line>
+                <line x1="4" y1="12" x2="20" y2="12"></line>
+                <line x1="4" y1="18" x2="20" y2="18"></line>
+                <circle cx="9" cy="6" r="2" fill="currentColor"></circle>
+                <circle cx="15" cy="12" r="2" fill="currentColor"></circle>
+                <circle cx="11" cy="18" r="2" fill="currentColor"></circle>
+              </svg>
+            </div>
+            <span class="pill" id="director-count">0 online</span>
+          </div>
+          <div>
+            <div class="card-title">Panel Sutradara</div>
+            <p class="card-desc">Atur PGM / PRV, tombol CUT, kirim pesan cue, ping, dan ubah nama kamera.</p>
+          </div>
+        </a>
+
+        <a class="card" href="/multiview">
+          <div class="card-top">
+            <div class="icon-box" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="8" height="8" rx="2"></rect>
+                <rect x="13" y="3" width="8" height="8" rx="2"></rect>
+                <rect x="3" y="13" width="8" height="8" rx="2"></rect>
+                <rect x="13" y="13" width="8" height="8" rx="2"></rect>
+              </svg>
+            </div>
+            <span class="pill" id="mv-count">0 online</span>
+          </div>
+          <div>
+            <div class="card-title">Monitor Multiview</div>
+            <p class="card-desc">Ringkasan tally 2×2 &amp; cue aktif untuk laptop, tablet, atau browser dock OBS.</p>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <section aria-label="Pilih Layar Kamera">
+      <div class="section-head">
+        <span class="section-title">Operator Kamera (Layar Tally)</span>
+        <span class="section-meta">Buka di HP masing-masing kameramen</span>
+      </div>
+      <div class="cam-grid" id="cam-grid"></div>
+    </section>
+
+    <footer>
+      Local Cue Hub • Sinkronisasi Real-Time SSE (Tanpa Internet)
+    </footer>
+  </main>
+
+  <script>
+    const DEFAULT_CAMS = [
+      { id: 1, name: 'CAM 1', note: 'Wide / Utama' },
+      { id: 2, name: 'CAM 2', note: 'Medium' },
+      { id: 3, name: 'CAM 3', note: 'Close-Up' },
+      { id: 4, name: 'CAM 4', note: 'Angle Bebas' },
+    ];
+
+    const connPill = document.getElementById('conn-pill');
+    const connText = document.getElementById('conn-text');
+    const shareUrl = document.getElementById('share-url');
+    const copyBtn = document.getElementById('copy-btn');
+    const totalClientsEl = document.getElementById('total-clients');
+    const directorCountEl = document.getElementById('director-count');
+    const mvCountEl = document.getElementById('mv-count');
+    const camGrid = document.getElementById('cam-grid');
+
+    const baseUrl = window.location.origin;
+    shareUrl.textContent = baseUrl;
+
+    function fallbackCopy(text, onDone) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        onDone();
+      } catch {
+        // Biarkan user menyalin manual bila diblokir browser
+      }
+      document.body.removeChild(ta);
+    }
+
+    copyBtn.addEventListener('click', () => {
+      const onDone = () => {
+        copyBtn.textContent = 'Disalin';
+        copyBtn.classList.add('copied');
+        setTimeout(() => {
+          copyBtn.textContent = 'Salin';
+          copyBtn.classList.remove('copied');
+        }, 1600);
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(baseUrl).then(onDone).catch(() => fallbackCopy(baseUrl, onDone));
+      } else {
+        fallbackCopy(baseUrl, onDone);
+      }
+    });
+
+    function setConnection(status, label) {
+      connPill.classList.remove('online', 'offline');
+      if (status === 'online') connPill.classList.add('online');
+      if (status === 'offline') connPill.classList.add('offline');
+      connText.textContent = label;
+    }
+
+    function createCamCard(cam) {
+      const a = document.createElement('a');
+      a.className = 'card cam-card';
+      a.href = `/cam?id=${cam.id}`;
+      a.dataset.camId = String(cam.id);
+
+      const top = document.createElement('div');
+      const head = document.createElement('div');
+      head.className = 'cam-head';
+
+      const idLabel = document.createElement('span');
+      idLabel.className = 'cam-id';
+      idLabel.textContent = `CH ${cam.id}`;
+
+      const badge = document.createElement('span');
+      badge.className = 'pill';
+      badge.dataset.role = 'badge';
+      badge.textContent = 'STBY';
+
+      head.appendChild(idLabel);
+      head.appendChild(badge);
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'cam-name';
+      nameEl.dataset.role = 'name';
+      nameEl.textContent = cam.name;
+
+      const noteEl = document.createElement('div');
+      noteEl.className = 'cam-note';
+      noteEl.dataset.role = 'note';
+      noteEl.textContent = cam.note || 'Siaga';
+
+      top.appendChild(head);
+      top.appendChild(nameEl);
+      top.appendChild(noteEl);
+
+      const foot = document.createElement('div');
+      foot.className = 'cam-foot';
+
+      const onlineWrap = document.createElement('span');
+      onlineWrap.className = 'online-ind';
+      onlineWrap.dataset.role = 'online-wrap';
+
+      const dot = document.createElement('span');
+      dot.className = 'online-dot';
+
+      const onlineText = document.createElement('span');
+      onlineText.dataset.role = 'online-text';
+      onlineText.textContent = 'Offline';
+
+      onlineWrap.appendChild(dot);
+      onlineWrap.appendChild(onlineText);
+
+      const openHint = document.createElement('span');
+      openHint.textContent = 'Buka Tally';
+
+      foot.appendChild(onlineWrap);
+      foot.appendChild(openHint);
+
+      a.appendChild(top);
+      a.appendChild(foot);
+      return a;
+    }
+
+    function ensureCamCards(cameras) {
+      const existingIds = Array.from(camGrid.children).map((el) => el.dataset.camId);
+      const nextIds = cameras.map((c) => String(c.id));
+      if (existingIds.length === nextIds.length && existingIds.every((id, i) => id === nextIds[i])) {
+        return;
+      }
+      camGrid.innerHTML = '';
+      cameras.forEach((cam) => camGrid.appendChild(createCamCard(cam)));
+    }
+
+    function updateCountPill(el, count) {
+      el.textContent = `${count} online`;
+      el.classList.toggle('active-count', count > 0);
+    }
+
+    function renderState(snapshot) {
+      const cameras = Array.isArray(snapshot.cameras) ? snapshot.cameras : DEFAULT_CAMS;
+      ensureCamCards(cameras);
+
+      const total = Number(snapshot.totalClients) || 0;
+      const directors = Number(snapshot.directors) || 0;
+      const multiviews = Number(snapshot.multiviews) || 0;
+      const onlineCams = snapshot.onlineCams || {};
+
+      totalClientsEl.textContent = `${total} perangkat terhubung`;
+      updateCountPill(directorCountEl, directors);
+      updateCountPill(mvCountEl, multiviews);
+
+      cameras.forEach((cam) => {
+        const card = camGrid.querySelector(`[data-cam-id="${cam.id}"]`);
+        if (!card) return;
+
+        const isLive = snapshot.pgmId === cam.id;
+        const isPrv = snapshot.prvId === cam.id;
+        card.classList.toggle('is-live', isLive);
+        card.classList.toggle('is-prv', !isLive && isPrv);
+
+        const badge = card.querySelector('[data-role="badge"]');
+        badge.classList.remove('live', 'prv');
+        if (isLive) {
+          badge.classList.add('live');
+          badge.textContent = 'LIVE';
+        } else if (isPrv) {
+          badge.classList.add('prv');
+          badge.textContent = 'PRV';
+        } else {
+          badge.textContent = 'STBY';
+        }
+
+        card.querySelector('[data-role="name"]').textContent = cam.name;
+        card.querySelector('[data-role="note"]').textContent = cam.note || 'Siaga';
+
+        const count = Number(onlineCams[String(cam.id)]) || 0;
+        const onlineWrap = card.querySelector('[data-role="online-wrap"]');
+        const onlineText = card.querySelector('[data-role="online-text"]');
+        onlineWrap.classList.toggle('connected', count > 0);
+        onlineText.textContent = count > 0 ? `${count} layar aktif` : 'Offline';
+      });
+    }
+
+    ensureCamCards(DEFAULT_CAMS);
+
+    function connectSSE() {
+      const es = new EventSource('/api/events?role=viewer');
+
+      es.onopen = () => {
+        setConnection('online', 'Terhubung');
+      };
+
+      es.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          renderState(data);
+        } catch {
+          // Abaikan pesan yang tidak valid
+        }
+      };
+
+      es.onerror = () => {
+        setConnection('offline', 'Menyambung ulang...');
+      };
+    }
+
+    connectSSE();
+  </script>
+</body>
+</html>

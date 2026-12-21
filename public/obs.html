@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OBS Receiver — Local Cue Hub</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #050807;
+      color: #e8eeec;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    body.transparent {
+      background: transparent;
+    }
+
+    video#remote-video {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+      display: block;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+
+    body.transparent video#remote-video {
+      background: transparent;
+    }
+
+    body.fit-cover video#remote-video {
+      object-fit: cover;
+    }
+
+    body.is-mirror video#remote-video {
+      transform: scaleX(-1);
+    }
+
+    body.has-video video#remote-video {
+      opacity: 1;
+    }
+
+    /* Waiting screen (hidden automatically once video plays or ?clean=1) */
+    .wait-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background:
+        radial-gradient(circle at top right, rgba(16, 185, 129, 0.08), transparent 45%),
+        #070c0b;
+      z-index: 10;
+      transition: opacity 0.2s ease;
+    }
+
+    body.has-video .wait-overlay,
+    body.hide-wait .wait-overlay {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .wait-card {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(16, 23, 22, 0.94);
+      border: 1px solid #1f302c;
+      border-radius: 18px;
+      padding: 24px 22px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
+    }
+
+    .wait-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      padding: 5px 12px;
+      border-radius: 999px;
+    }
+
+    .wait-badge.is-err {
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      animation: pulse 1.3s ease-in-out infinite;
+    }
+
+    .wait-badge.is-err .pulse-dot {
+      background: #ef4444;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+
+    .wait-cam-name {
+      font-size: 26px;
+      font-weight: 800;
+      color: #f4f7f6;
+      letter-spacing: -0.02em;
+    }
+
+    .wait-desc {
+      font-size: 13px;
+      line-height: 1.5;
+      color: #9fb0ab;
+      max-width: 360px;
+    }
+
+    .wait-url {
+      margin-top: 4px;
+      width: 100%;
+      background: #0b1110;
+      border: 1px solid #1e2e2a;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #6ee7b7;
+      word-break: break-all;
+    }
+
+    .wait-hint {
+      font-size: 11px;
+      color: #6b7d78;
+    }
+
+    /* Optional Debug HUD (?hud=1 or double-click) */
+    .hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 20;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(8, 13, 12, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      font-size: 12px;
+      font-weight: 700;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      pointer-events: none;
+    }
+
+    body.show-hud .hud {
+      display: inline-flex;
+    }
+
+    .hud-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f59e0b;
+    }
+
+    body.has-video .hud-dot {
+      background: #ef4444;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25);
+    }
+
+    .hud-sep {
+      opacity: 0.35;
+    }
+
+    /* Autoplay audio unlock button (only shown if desktop browser blocks unmuted play) */
+    .unmute-btn {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: none;
+      appearance: none;
+      border: 1px solid rgba(110, 231, 183, 0.65);
+      background: rgba(6, 78, 59, 0.92);
+      color: #ecfdf5;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+
+    .unmute-btn.show {
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <video id="remote-video" autoplay playsinline muted></video>
+
+  <div class="wait-overlay" id="wait-overlay">
+    <div class="wait-card">
+      <div class="wait-badge" id="wait-badge">
+        <span class="pulse-dot"></span>
+        <span id="wait-badge-text">Menyambung</span>
+      </div>
+      <div class="wait-cam-name" id="wait-cam-name">CAM 1</div>
+      <p class="wait-desc" id="wait-desc">Menghubungkan ke server lokal...</p>
+      <div class="wait-url" id="wait-url">-</div>
+      <div class="wait-hint">Buka alamat di atas di HP kamera, lalu ketuk Share: OFF menjadi ON</div>
+    </div>
+  </div>
+
+  <div class="hud" id="hud">
+    <span class="hud-dot"></span>
+    <span id="hud-name">CAM 1</span>
+    <span class="hud-sep">|</span>
+    <span id="hud-state">WAIT</span>
+    <span class="hud-sep">|</span>
+    <span id="hud-res">-</span>
+    <span class="hud-sep">|</span>
+    <span id="hud-fps">-</span>
+    <span class="hud-sep">|</span>
+    <span id="hud-bitrate">-</span>
+  </div>
+
+  <button type="button" class="unmute-btn" id="unmute-btn">Ketuk untuk Aktifkan Suara</button>
+
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var rawId = Number(params.get('id'));
+      var camId = (Number.isInteger(rawId) && rawId >= 1) ? rawId : 1;
+      var enableAudio = params.get('audio') === '1';
+      var fitCover = params.get('fit') === 'cover';
+      var isMirror = params.get('mirror') === '1';
+      var hideWait = params.get('clean') === '1' || params.get('hidewait') === '1';
+      var transparentBg = params.get('bg') === 'transparent' || hideWait;
+      var showHud = params.get('hud') === '1' || params.get('debug') === '1';
+
+      if (fitCover) document.body.classList.add('fit-cover');
+      if (isMirror) document.body.classList.add('is-mirror');
+      if (hideWait) document.body.classList.add('hide-wait');
+      if (transparentBg) document.body.classList.add('transparent');
+      if (showHud) document.body.classList.add('show-hud');
+
+      var videoEl = document.getElementById('remote-video');
+      var waitBadge = document.getElementById('wait-badge');
+      var waitBadgeText = document.getElementById('wait-badge-text');
+      var waitCamName = document.getElementById('wait-cam-name');
+      var waitDesc = document.getElementById('wait-desc');
+      var waitUrl = document.getElementById('wait-url');
+      var hudName = document.getElementById('hud-name');
+      var hudState = document.getElementById('hud-state');
+      var hudRes = document.getElementById('hud-res');
+      var hudFps = document.getElementById('hud-fps');
+      var hudBitrate = document.getElementById('hud-bitrate');
+      var unmuteBtn = document.getElementById('unmute-btn');
+
+      var defaultName = 'CAM ' + camId;
+      var camLabel = defaultName;
+      var httpsPort = 8443;
+
+      var myPeerId = 'r_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      var rtcEs = null;
+      var activePc = null;
+      var currentSenderId = null;
+      var knownSenderId = null;
+      var negotiationSeq = 0;
+      var pendingByPeer = new Map();
+      var offerRetryTimer = null;
+      var disconnectTimer = null;
+      var statsTimer = null;
+      var lastBytesReceived = 0;
+      var lastStatsTs = 0;
+      var hasVideo = false;
+
+      document.title = defaultName + ' — OBS Receiver';
+      waitCamName.textContent = defaultName;
+      hudName.textContent = defaultName;
+
+      function updateSenderUrlHint() {
+        var host = window.location.hostname || '192.168.1.17';
+        waitUrl.textContent = 'https://' + host + ':' + httpsPort + '/cam?id=' + camId;
+      }
+      updateSenderUrlHint();
+
+      function setWaiting(badgeText, descText, isError) {
+        hasVideo = false;
+        document.body.classList.remove('has-video');
+        waitBadge.classList.toggle('is-err', Boolean(isError));
+        waitBadgeText.textContent = badgeText;
+        waitDesc.textContent = descText;
+        hudState.textContent = isError ? 'RETRY' : 'WAIT';
+        hudRes.textContent = '-';
+        hudFps.textContent = '-';
+        hudBitrate.textContent = '-';
+      }
+
+      function markVideoLive() {
+        hasVideo = true;
+        document.body.classList.add('has-video');
+        hudState.textContent = 'LIVE';
+        updateVideoDims();
+        clearOfferRetry();
+        clearDisconnectTimer();
+      }
+
+      function updateVideoDims() {
+        if (videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+          hudRes.textContent = videoEl.videoWidth + 'x' + videoEl.videoHeight;
+        }
+      }
+
+      function loadStateMeta() {
+        fetch('/api/state', { cache: 'no-store' })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (data) {
+            if (!data) return;
+            if (data.httpsPort) {
+              httpsPort = data.httpsPort;
+              updateSenderUrlHint();
+            }
+            if (Array.isArray(data.cameras)) {
+              for (var i = 0; i < data.cameras.length; i++) {
+                if (data.cameras[i].id === camId && data.cameras[i].name) {
+                  camLabel = data.cameras[i].name;
+                  waitCamName.textContent = camLabel;
+                  hudName.textContent = camLabel;
+                  document.title = camLabel + ' — OBS Receiver';
+                  break;
+                }
+              }
+            }
+          })
+          .catch(function (err) {
+            // Biarkan default CAM X jika gagal mengambil metadata
+          });
+      }
+
+      function clearOfferRetry() {
+        if (offerRetryTimer) {
+          clearTimeout(offerRetryTimer);
+          offerRetryTimer = null;
+        }
+      }
+
+      function clearDisconnectTimer() {
+        if (disconnectTimer) {
+          clearTimeout(disconnectTimer);
+          disconnectTimer = null;
+        }
+      }
+
+      function stopStatsLoop() {
+        if (statsTimer) {
+          clearInterval(statsTimer);
+          statsTimer = null;
+        }
+        lastBytesReceived = 0;
+        lastStatsTs = 0;
+      }
+
+      function startStatsLoop() {
+        stopStatsLoop();
+        if (!showHud) return;
+        statsTimer = setInterval(function () {
+          if (!activePc || typeof activePc.getStats !== 'function') return;
+          var pcRef = activePc;
+          pcRef.getStats(null).then(function (report) {
+            if (pcRef !== activePc) return;
+            report.forEach(function (stat) {
+              if (stat.type === 'inbound-rtp' && (stat.kind === 'video' || stat.mediaType === 'video')) {
+                if (typeof stat.framesPerSecond === 'number') {
+                  hudFps.textContent = Math.round(stat.framesPerSecond) + ' fps';
+                }
+                if (typeof stat.bytesReceived === 'number' && typeof stat.timestamp === 'number') {
+                  if (lastStatsTs > 0 && stat.timestamp > lastStatsTs) {
+                    var dtSec = (stat.timestamp - lastStatsTs) / 1000;
+                    var deltaBytes = stat.bytesReceived - lastBytesReceived;
+                    if (deltaBytes >= 0 && dtSec > 0) {
+                      var kbps = Math.round((deltaBytes * 8) / dtSec / 1000);
+                      hudBitrate.textContent = kbps >= 1000
+                        ? (kbps / 1000).toFixed(1) + ' Mbps'
+                        : kbps + ' kbps';
+                    }
+                  }
+                  lastBytesReceived = stat.bytesReceived;
+                  lastStatsTs = stat.timestamp;
+                }
+              }
+            });
+          }).catch(function () {});
+        }, 1500);
+      }
+
+      function postSignal(to, signalType, data) {
+        return fetch('/api/rtc/signal', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            camId: camId,
+            from: myPeerId,
+            to: to,
+            signalType: signalType,
+            data: data !== undefined ? data : null,
+          }),
+        }).catch(function () {});
+      }
+
+      function scheduleOfferRetry(senderId, delayMs) {
+        clearOfferRetry();
+        if (!senderId) return;
+        offerRetryTimer = setTimeout(function () {
+          offerRetryTimer = null;
+          if (!hasVideo && knownSenderId === senderId) {
+            hudState.textContent = 'ASK';
+            postSignal(senderId, 'request-offer', null);
+            scheduleOfferRetry(senderId, 4500);
+          }
+        }, delayMs);
+      }
+
+      function closePc(resetVideo) {
+        clearDisconnectTimer();
+        stopStatsLoop();
+        if (activePc) {
+          var oldPc = activePc;
+          activePc = null;
+          currentSenderId = null;
+          try {
+            oldPc.onicecandidate = null;
+            oldPc.ontrack = null;
+            oldPc.oniceconnectionstatechange = null;
+            oldPc.onconnectionstatechange = null;
+            oldPc.close();
+          } catch (e) {}
+        }
+        if (resetVideo) {
+          videoEl.srcObject = null;
+          unmuteBtn.classList.remove('show');
+        }
+      }
+
+      function tryPlayVideo() {
+        videoEl.muted = !enableAudio;
+        var p = videoEl.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(function () {
+            // Fallback jika browser desktop memblokir autoplay bersuara
+            if (enableAudio) {
+              videoEl.muted = true;
+              videoEl.play().catch(function () {});
+              unmuteBtn.classList.add('show');
+            }
+          });
+        }
+      }
+
+      unmuteBtn.addEventListener('click', function () {
+        videoEl.muted = false;
+        videoEl.play().catch(function () {});
+        unmuteBtn.classList.remove('show');
+      });
+
+      videoEl.addEventListener('loadedmetadata', function () {
+        updateVideoDims();
+        tryPlayVideo();
+      });
+
+      videoEl.addEventListener('playing', function () {
+        markVideoLive();
+      });
+
+      videoEl.addEventListener('resize', updateVideoDims);
+
+      document.addEventListener('dblclick', function () {
+        showHud = !showHud;
+        document.body.classList.toggle('show-hud', showHud);
+        if (showHud && activePc) {
+          startStatsLoop();
+        } else if (!showHud) {
+          stopStatsLoop();
+        }
+      });
+
+      function pushPendingCandidate(peerId, cand) {
+        var list = pendingByPeer.get(peerId);
+        if (!list) {
+          list = [];
+          pendingByPeer.set(peerId, list);
+        }
+        if (list.length < 100) {
+          list.push(cand);
+        }
+      }
+
+      function flushPendingCandidates(pcRef, peerId) {
+        var list = pendingByPeer.get(peerId);
+        if (!list || list.length === 0) return;
+        pendingByPeer.delete(peerId);
+        for (var i = 0; i < list.length; i++) {
+          pcRef.addIceCandidate(new RTCIceCandidate(list[i])).catch(function () {});
+        }
+      }
+
+      function handleOffer(fromId, sdpData) {
+        if (!fromId || !sdpData) return;
+        clearOfferRetry();
+        clearDisconnectTimer();
+        closePc(false);
+
+        knownSenderId = fromId;
+        currentSenderId = fromId;
+        var seq = ++negotiationSeq;
+        var pc = new RTCPeerConnection({ iceServers: [] });
+        activePc = pc;
+        var remoteStream = null;
+
+        if (!hasVideo) {
+          setWaiting('Negosiasi', 'Menerima sinyal video dari ' + camLabel + '...', false);
+          hudState.textContent = 'CONN';
+        }
+
+        pc.onicecandidate = function (event) {
+          if (pc !== activePc || !event.candidate) return;
+          var candData = typeof event.candidate.toJSON === 'function'
+            ? event.candidate.toJSON()
+            : {
+              candidate: event.candidate.candidate,
+              sdpMid: event.candidate.sdpMid,
+              sdpMLineIndex: event.candidate.sdpMLineIndex,
+            };
+          postSignal(fromId, 'candidate', candData);
+        };
+
+        pc.ontrack = function (event) {
+          if (pc !== activePc) return;
+          if (event.streams && event.streams[0]) {
+            remoteStream = event.streams[0];
+          } else {
+            if (!remoteStream) remoteStream = new MediaStream();
+            remoteStream.addTrack(event.track);
+          }
+
+          if (videoEl.srcObject !== remoteStream) {
+            videoEl.srcObject = remoteStream;
+          }
+          tryPlayVideo();
+
+          if (event.track.kind === 'video') {
+            event.track.onunmute = function () {
+              if (pc !== activePc) return;
+              markVideoLive();
+            };
+            event.track.onended = function () {
+              if (pc !== activePc) return;
+              closePc(true);
+              setWaiting('Menunggu', 'Stream video berhenti. Menunggu HP mengirim ulang...', false);
+            };
+          }
+        };
+
+        function handleConnectionState() {
+          if (pc !== activePc) return;
+          var iceState = pc.iceConnectionState;
+          if (!hasVideo) { setWaiting("ICE: " + iceState, "Koneksi: " + (pc.connectionState || iceState) + " | Menunggu frame video...", iceState === "failed"); }
+          var connState = pc.connectionState || iceState;
+
+          if (!hasVideo) {
+            setWaiting("ICE: " + iceState, "Koneksi WebRTC: " + connState + " (menunggu frame video...)", iceState === "failed");
+          }
+          if (iceState === 'connected' || iceState === 'completed' || connState === 'connected') {
+            clearDisconnectTimer();
+            startStatsLoop();
+            if (videoEl.videoWidth > 0) {
+              markVideoLive();
+            }
+            return;
+          }
+
+          if (iceState === 'disconnected' || connState === 'disconnected') {
+            if (!disconnectTimer) {
+              disconnectTimer = setTimeout(function () {
+                disconnectTimer = null;
+                if (pc !== activePc) return;
+                closePc(true);
+                setWaiting('Terputus', 'Koneksi video terputus. Mencoba menyambung ulang...', true);
+                if (knownSenderId) {
+                  scheduleOfferRetry(knownSenderId, 1200);
+                }
+              }, 4000);
+            }
+            return;
+          }
+
+          if (iceState === 'failed' || connState === 'failed') {
+            closePc(true);
+            setWaiting('Gagal WebRTC', 'Sambungan langsung gagal. Mencoba ulang otomatis...', true);
+            if (knownSenderId) {
+              scheduleOfferRetry(knownSenderId, 2000);
+            }
+          }
+        }
+
+        pc.oniceconnectionstatechange = handleConnectionState;
+        pc.onconnectionstatechange = handleConnectionState;
+
+        var offerObj = (sdpData && typeof sdpData === "object") ? { type: sdpData.type || "offer", sdp: sdpData.sdp } : null;
+        if (!offerObj || !offerObj.sdp) {
+          setWaiting("SDP Kosong", "Data offer dari HP tidak lengkap.", true);
+          scheduleOfferRetry(fromId, 2500);
+          return;
+        }
+        var sdpStr = (offerObj && typeof offerObj.sdp === "string") ? offerObj.sdp : "";
+        if (!sdpStr || sdpStr.indexOf("v=0") === -1) {
+          setWaiting("SDP Tidak Valid", "Offer dari HP tidak berisi SDP lengkap (len=" + sdpStr.length + ").", true);
+          scheduleOfferRetry(fromId, 2500);
+          return;
+        }
+        pc.setRemoteDescription({ type: "offer", sdp: sdpStr })
+          .then(function () {
+            if (seq !== negotiationSeq || pc !== activePc) return null;
+            if (pc.signalingState !== "have-remote-offer") {
+              throw new Error("State tidak valid setelah setRemoteDescription: " + pc.signalingState);
+            }
+            flushPendingCandidates(pc, fromId);
+            return pc.createAnswer();
+          })
+          .then(function (answer) {
+            if (!answer || seq !== negotiationSeq || pc !== activePc) return null;
+            return pc.setLocalDescription(answer);
+          })
+          .then(function () {
+            if (seq !== negotiationSeq || pc !== activePc || !pc.localDescription) return;
+            var ansData = { type: pc.localDescription.type, sdp: pc.localDescription.sdp };
+            postSignal(fromId, "answer", ansData);
+            startStatsLoop();
+            scheduleOfferRetry(fromId, 6000);
+          })
+          .catch(function (err) {
+            if (seq !== negotiationSeq || pc !== activePc) return;
+            closePc(true);
+            setWaiting('Gagal', 'Error: ' + (err && err.name ? err.name + ": " : "") + (err && err.message ? err.message : "unknown"), true);
+            scheduleOfferRetry(fromId, 2500);
+          });
+      }
+
+      function handleCandidate(fromId, candData) {
+        if (!fromId || !candData) return;
+        if (
+          activePc &&
+          currentSenderId === fromId &&
+          activePc.remoteDescription &&
+          activePc.remoteDescription.type
+        ) {
+          activePc.addIceCandidate(new RTCIceCandidate(candData)).catch(function () {});
+        } else {
+          pushPendingCandidate(fromId, candData);
+        }
+      }
+
+      function handleRtcMessage(msg) {
+        if (!msg || typeof msg !== 'object') return;
+
+        if (msg.type === 'init') {
+          if (msg.peerId) myPeerId = msg.peerId;
+          loadStateMeta();
+          var senders = Array.isArray(msg.senders) ? msg.senders : [];
+          if (senders.length > 0) {
+            knownSenderId = senders[0];
+            if (!hasVideo || currentSenderId !== knownSenderId) {
+              setWaiting('Menyambung', camLabel + ' aktif, menunggu aliran video...', false);
+              scheduleOfferRetry(knownSenderId, 2200);
+            }
+          } else {
+            knownSenderId = null;
+            clearOfferRetry();
+            closePc(true);
+            setWaiting('Menunggu Kamera', 'Belum ada HP yang membagikan video pada channel ini.', false);
+          }
+          return;
+        }
+
+        if (msg.type === 'peer-joined' && msg.role === 'sender') {
+          loadStateMeta();
+          knownSenderId = msg.peerId;
+          setWaiting('Menyambung', camLabel + ' terdeteksi, menyiapkan video...', false);
+          scheduleOfferRetry(knownSenderId, 2200);
+          return;
+        }
+
+        if (msg.type === 'peer-left' && msg.role === 'sender') {
+          pendingByPeer.delete(msg.peerId);
+          if (msg.peerId === knownSenderId || msg.peerId === currentSenderId) {
+            knownSenderId = null;
+            clearOfferRetry();
+            closePc(true);
+            setWaiting('Kamera Terputus', 'Menunggu HP mengaktifkan kembali Share Video...', false);
+          }
+          return;
+        }
+
+        if (msg.type === 'signal') {
+          if (msg.signalType === 'offer') {
+            handleOffer(msg.from, msg.data);
+          } else if (msg.signalType === 'candidate') {
+            handleCandidate(msg.from, msg.data);
+          } else if (msg.signalType === 'stop') {
+            pendingByPeer.delete(msg.from);
+            if (!currentSenderId || msg.from === currentSenderId) {
+              knownSenderId = null;
+              clearOfferRetry();
+              closePc(true);
+              setWaiting('Share Dihentikan', 'Operator mematikan Share Video di HP kamera.', false);
+            }
+          }
+        }
+      }
+
+      function connectRtc() {
+        if (rtcEs) {
+          rtcEs.close();
+          rtcEs = null;
+        }
+        var url = '/api/rtc/events?role=receiver&camId=' + encodeURIComponent(camId) + '&peerId=' + encodeURIComponent(myPeerId);
+        rtcEs = new EventSource(url);
+
+        rtcEs.onmessage = function (event) {
+          try {
+            handleRtcMessage(JSON.parse(event.data));
+          } catch (e) {}
+        };
+
+        rtcEs.onerror = function () {
+          if (!hasVideo) {
+            setWaiting('Server Terputus', 'Mencoba menyambung kembali ke server lokal...', true);
+          }
+        };
+      }
+
+      window.addEventListener('pagehide', function () {
+        clearOfferRetry();
+        closePc(true);
+        if (rtcEs) {
+          rtcEs.close();
+          rtcEs = null;
+        }
+      });
+
+      loadStateMeta();
+      connectRtc();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Monitor Multiview — Local Cue Hub</title>
+  <style>
+    :root {
+      --bg: #070b0a;
+      --surface: #101716;
+      --surface-2: #141e1c;
+      --border: #1e2d29;
+      --border-strong: #2b423c;
+      --text: #e8eeec;
+      --muted: #8ea09b;
+      --silver: #cbd5e1;
+      --emerald: #10b981;
+      --emerald-bg: rgba(16, 185, 129, 0.16);
+      --emerald-border: rgba(16, 185, 129, 0.65);
+      --emerald-text: #6ee7b7;
+      --live: #ef4444;
+      --live-bg: rgba(239, 68, 68, 0.2);
+      --live-border: rgba(239, 68, 68, 0.85);
+      --live-text: #fca5a5;
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.18);
+      --warn-border: rgba(245, 158, 11, 0.65);
+      --warn-text: #fcd34d;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding:
+        max(10px, env(safe-area-inset-top))
+        max(10px, env(safe-area-inset-right))
+        max(10px, env(safe-area-inset-bottom))
+        max(10px, env(safe-area-inset-left));
+      gap: 10px;
+      background:
+        radial-gradient(circle at top right, rgba(16, 185, 129, 0.08), transparent 40%),
+        var(--bg);
+    }
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    body.clean-mode .topbar,
+    body.clean-mode .statusbar {
+      display: none;
+    }
+
+    .topbar-left,
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .btn-back {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--silver);
+      display: grid;
+      place-items: center;
+      text-decoration: none;
+      flex-shrink: 0;
+      transition: background 0.14s, border-color 0.14s;
+    }
+
+    .btn-back:hover {
+      background: #172220;
+      border-color: var(--border-strong);
+    }
+
+    .title-wrap {
+      min-width: 0;
+    }
+
+    .title-wrap h1 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #f4f7f6;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .title-wrap p {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .clock {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--silver);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .conn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .conn-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+
+    .conn-pill.online {
+      color: var(--emerald-text);
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+
+    .conn-pill.online .conn-dot {
+      background: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+    }
+
+    .conn-pill.offline {
+      color: var(--live-text);
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .conn-pill.offline .conn-dot {
+      background: var(--live);
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--silver);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 7px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.14s, border-color 0.14s;
+    }
+
+    .ctrl-btn:hover {
+      background: #172220;
+      border-color: var(--border-strong);
+    }
+
+    .ctrl-btn.active {
+      background: var(--emerald-bg);
+      border-color: var(--emerald-border);
+      color: var(--emerald-text);
+    }
+
+    /* Global Cue Banner */
+    .cue-banner {
+      display: none;
+      flex-direction: column;
+      border-radius: 14px;
+      border: 1.5px solid var(--emerald-border);
+      background: rgba(12, 26, 22, 0.96);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .cue-banner.show {
+      display: flex;
+    }
+
+    .cue-banner.level-warn {
+      border-color: var(--warn-border);
+      background: rgba(34, 24, 6, 0.96);
+    }
+
+    .cue-banner.level-urgent {
+      border-color: #fde047;
+      background: rgba(110, 22, 22, 0.96);
+      animation: urgentPulse 0.7s ease-in-out infinite alternate;
+    }
+
+    @keyframes urgentPulse {
+      from { box-shadow: 0 0 0 0 rgba(254, 240, 138, 0.25); }
+      to { box-shadow: 0 0 0 3px rgba(254, 240, 138, 0.65); }
+    }
+
+    .cue-banner-body {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 14px;
+    }
+
+    .cue-banner-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+      flex-wrap: wrap;
+    }
+
+    .cue-tag {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--emerald-bg);
+      color: var(--emerald-text);
+      white-space: nowrap;
+    }
+
+    .cue-banner.level-warn .cue-tag {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+
+    .cue-banner.level-urgent .cue-tag {
+      background: rgba(254, 240, 138, 0.2);
+      color: #fef08a;
+    }
+
+    .cue-banner-text {
+      font-size: clamp(14px, 2vw, 19px);
+      font-weight: 800;
+      color: #f8fafc;
+      word-break: break-word;
+    }
+
+    .cue-banner-timer {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #f8fafc;
+      white-space: nowrap;
+    }
+
+    .cue-bar {
+      height: 4px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .cue-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: #34d399;
+      transition: width 0.25s linear;
+    }
+
+    .cue-banner.level-warn .cue-bar-fill { background: #fbbf24; }
+    .cue-banner.level-urgent .cue-bar-fill { background: #fef08a; }
+
+    /* 2x2 Multiview Grid */
+    .grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .tile {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-radius: 16px;
+      background: linear-gradient(165deg, #121a19, #0c1211 75%);
+      border: 2px solid var(--border);
+      padding: clamp(10px, 1.8vw, 18px);
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .tile.is-prv {
+      border-color: var(--emerald-border);
+      background: linear-gradient(165deg, rgba(16, 185, 129, 0.26), rgba(6, 78, 59, 0.42) 72%, #0a1714);
+      box-shadow: inset 0 0 0 1px rgba(167, 243, 208, 0.28);
+    }
+
+    .tile.is-live {
+      border-color: var(--live-border);
+      background: linear-gradient(165deg, rgba(239, 68, 68, 0.34), rgba(127, 29, 29, 0.5) 72%, #1d0909);
+      box-shadow:
+        inset 0 0 0 2px rgba(254, 202, 202, 0.42),
+        0 0 24px rgba(239, 68, 68, 0.22);
+    }
+
+    .tile.is-ping {
+      animation: tilePing 0.42s ease-in-out 4;
+    }
+
+    @keyframes tilePing {
+      0%, 100% {
+        border-color: var(--border);
+        box-shadow: none;
+      }
+      50% {
+        border-color: #fde047;
+        box-shadow:
+          inset 0 0 0 4px rgba(253, 224, 71, 0.72),
+          0 0 28px rgba(245, 158, 11, 0.5);
+      }
+    }
+
+    .tile-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .tile-ch {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .tile.is-live .tile-ch { color: #fecaca; }
+    .tile.is-prv .tile-ch { color: #a7f3d0; }
+
+    .tile-head-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .online-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #6b7d78;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.34);
+      white-space: nowrap;
+    }
+
+    .online-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #475569;
+    }
+
+    .online-chip.connected {
+      color: var(--emerald-text);
+    }
+
+    .online-chip.connected .online-dot {
+      background: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+    }
+
+    .tally-pill {
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #94a3b8;
+      white-space: nowrap;
+    }
+
+    .tile.is-live .tally-pill {
+      background: var(--live);
+      border-color: #fecaca;
+      color: #fff;
+    }
+
+    .tile.is-prv .tally-pill {
+      background: var(--emerald);
+      border-color: #a7f3d0;
+      color: #03150e;
+    }
+
+    .tile-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 6px 4px;
+      min-width: 0;
+      gap: 4px;
+    }
+
+    .tile-status {
+      font-size: clamp(22px, 5.2vw, 56px);
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      line-height: 1;
+      color: #52635e;
+      text-transform: uppercase;
+    }
+
+    .tile.is-prv .tile-status {
+      color: #6ee7b7;
+    }
+
+    .tile.is-live .tile-status {
+      color: #ffffff;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .tile-name {
+      font-size: clamp(16px, 2.8vw, 30px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #f4f7f6;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-top: 2px;
+    }
+
+    .tile-note {
+      font-size: clamp(11px, 1.5vw, 14px);
+      font-weight: 600;
+      color: var(--muted);
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tile.is-live .tile-note { color: rgba(254, 226, 226, 0.85); }
+    .tile.is-prv .tile-note { color: rgba(209, 250, 229, 0.82); }
+
+    .tile-foot {
+      min-height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tile-cue {
+      display: none;
+      width: 100%;
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-size: clamp(11px, 1.4vw, 13px);
+      font-weight: 700;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(110, 231, 183, 0.55);
+      color: #ecfdf5;
+    }
+
+    .tile-cue.show {
+      display: block;
+    }
+
+    .tile-cue.level-warn {
+      background: rgba(245, 158, 11, 0.28);
+      border-color: rgba(252, 211, 77, 0.72);
+      color: #fef3c7;
+    }
+
+    .tile-cue.level-urgent {
+      background: rgba(220, 38, 38, 0.55);
+      border-color: #fef08a;
+      color: #fef9c3;
+    }
+
+    .ping-badge {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      background: rgba(245, 158, 11, 0.22);
+    }
+
+    .tile.is-ping .ping-badge {
+      display: flex;
+    }
+
+    .ping-badge span {
+      background: #111827;
+      border: 2px solid #fde047;
+      color: #fef08a;
+      font-size: clamp(14px, 2.4vw, 22px);
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      padding: 8px 18px;
+      border-radius: 999px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Bottom Status Strip */
+    .statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 7px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .bus-chips {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .bus-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      color: var(--silver);
+    }
+
+    .bus-chip strong {
+      color: #f8fafc;
+    }
+
+    .bus-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .bus-dot.pgm { background: var(--live); }
+    .bus-dot.prv { background: var(--emerald); }
+
+    /* Compact hint for narrow OBS dock */
+    @media (max-width: 480px) {
+      .grid {
+        gap: 7px;
+      }
+      .tile {
+        border-radius: 12px;
+        padding: 9px;
+      }
+      .online-chip .online-text {
+        display: none;
+      }
+      .tile-status {
+        font-size: clamp(16px, 6.2vw, 26px);
+      }
+      .tile-name {
+        font-size: 14px;
+      }
+      .hide-xs {
+        display: none;
+      }
+    }
+
+    /* Portrait phone scrollable fallback if very short */
+    @media (max-height: 400px) and (max-width: 520px) {
+      .tile-note { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a href="/" class="btn-back" aria-label="Kembali ke Hub Utama" title="Kembali ke Hub Utama">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 18l-6-6 6-6"></path>
+        </svg>
+      </a>
+      <div class="title-wrap">
+        <h1>Monitor Multiview</h1>
+        <p id="clients-meta">Menyambung ke server lokal...</p>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="clock" id="clock">--:--:--</div>
+      <a href="/director" class="ctrl-btn hide-xs" title="Buka Panel Sutradara">Sutradara</a>
+      <button type="button" class="ctrl-btn" id="clean-btn" title="Mode bersih untuk OBS Browser Source">Bersih</button>
+      <button type="button" class="ctrl-btn hide-xs" id="fullscreen-btn">Full</button>
+      <div class="conn-pill" id="conn-pill">
+        <span class="conn-dot"></span>
+        <span id="conn-text">Offline</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="cue-banner level-info" id="cue-banner" aria-live="polite">
+    <div class="cue-banner-body">
+      <div class="cue-banner-main">
+        <span class="cue-tag" id="cue-banner-tag">CUE • SEMUA</span>
+        <span class="cue-banner-text" id="cue-banner-text"></span>
+      </div>
+      <span class="cue-banner-timer" id="cue-banner-timer" style="display:none;"></span>
+    </div>
+    <div class="cue-bar" id="cue-bar" style="display:none;">
+      <div class="cue-bar-fill" id="cue-bar-fill"></div>
+    </div>
+  </section>
+
+  <main class="grid" id="grid" title="Ketuk dua kali untuk keluar/masuk mode bersih"></main>
+
+  <footer class="statusbar">
+    <div class="bus-chips">
+      <span class="bus-chip"><span class="bus-dot pgm"></span>PGM: <strong id="pgm-summary">OFF AIR</strong></span>
+      <span class="bus-chip"><span class="bus-dot prv"></span>PRV: <strong id="prv-summary">KOSONG</strong></span>
+    </div>
+    <span id="footer-hint">Ketuk 2× monitor untuk mode bersih OBS (?clean=1)</span>
+  </footer>
+
+  <script>
+    const DEFAULT_CAMS = [
+      { id: 1, name: 'CAM 1', note: 'Wide / Utama' },
+      { id: 2, name: 'CAM 2', note: 'Medium' },
+      { id: 3, name: 'CAM 3', note: 'Close-Up' },
+      { id: 4, name: 'CAM 4', note: 'Angle Bebas' },
+    ];
+
+    let currentState = {
+      cameras: DEFAULT_CAMS,
+      pgmId: null,
+      prvId: 1,
+      cue: { id: 0, text: '', target: 'all', level: 'info', sentAt: 0, expiresAt: 0 },
+      ping: { id: 0, target: 'all', sentAt: 0 },
+      onlineCams: {},
+      directors: 0,
+      multiviews: 0,
+      totalClients: 0,
+    };
+
+    let serverOffsetMs = 0;
+    let hasInitialSnapshot = false;
+    let lastPingId = 0;
+    const pingTimers = new Map();
+
+    const grid = document.getElementById('grid');
+    const connPill = document.getElementById('conn-pill');
+    const connText = document.getElementById('conn-text');
+    const clientsMeta = document.getElementById('clients-meta');
+    const clockEl = document.getElementById('clock');
+    const cleanBtn = document.getElementById('clean-btn');
+    const fullscreenBtn = document.getElementById('fullscreen-btn');
+    const cueBanner = document.getElementById('cue-banner');
+    const cueBannerTag = document.getElementById('cue-banner-tag');
+    const cueBannerText = document.getElementById('cue-banner-text');
+    const cueBannerTimer = document.getElementById('cue-banner-timer');
+    const cueBar = document.getElementById('cue-bar');
+    const cueBarFill = document.getElementById('cue-bar-fill');
+    const pgmSummary = document.getElementById('pgm-summary');
+    const prvSummary = document.getElementById('prv-summary');
+
+    // Auto clean mode via ?clean=1 (berguna untuk OBS Browser Source)
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('clean') === '1' || params.get('kiosk') === '1') {
+      document.body.classList.add('clean-mode');
+      cleanBtn.classList.add('active');
+    }
+
+    function setConnection(status, label) {
+      connPill.classList.remove('online', 'offline');
+      if (status === 'online') connPill.classList.add('online');
+      if (status === 'offline') connPill.classList.add('offline');
+      connText.textContent = label;
+    }
+
+    function findCam(id) {
+      return (currentState.cameras || []).find((c) => c.id === id) || null;
+    }
+
+    function targetLabel(target) {
+      if (!target || target === 'all') return 'SEMUA KAMERA';
+      const cam = findCam(Number(target));
+      return cam ? cam.name : `CAM ${target}`;
+    }
+
+    function createTile(cam) {
+      const tile = document.createElement('article');
+      tile.className = 'tile';
+      tile.dataset.camId = String(cam.id);
+
+      const head = document.createElement('div');
+      head.className = 'tile-head';
+
+      const ch = document.createElement('span');
+      ch.className = 'tile-ch';
+      ch.textContent = `CH ${cam.id}`;
+
+      const headRight = document.createElement('div');
+      headRight.className = 'tile-head-right';
+
+      const onlineChip = document.createElement('span');
+      onlineChip.className = 'online-chip';
+      onlineChip.dataset.role = 'online-chip';
+
+      const dot = document.createElement('span');
+      dot.className = 'online-dot';
+
+      const onlineText = document.createElement('span');
+      onlineText.className = 'online-text';
+      onlineText.dataset.role = 'online-text';
+      onlineText.textContent = 'Offline';
+
+      onlineChip.appendChild(dot);
+      onlineChip.appendChild(onlineText);
+
+      const badge = document.createElement('span');
+      badge.className = 'tally-pill';
+      badge.dataset.role = 'badge';
+      badge.textContent = 'STBY';
+
+      headRight.appendChild(onlineChip);
+      headRight.appendChild(badge);
+      head.appendChild(ch);
+      head.appendChild(headRight);
+
+      const center = document.createElement('div');
+      center.className = 'tile-center';
+
+      const status = document.createElement('div');
+      status.className = 'tile-status';
+      status.dataset.role = 'status';
+      status.textContent = 'STANDBY';
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'tile-name';
+      nameEl.dataset.role = 'name';
+      nameEl.textContent = cam.name;
+
+      const noteEl = document.createElement('div');
+      noteEl.className = 'tile-note';
+      noteEl.dataset.role = 'note';
+      noteEl.textContent = cam.note || 'Siaga';
+
+      center.appendChild(status);
+      center.appendChild(nameEl);
+      center.appendChild(noteEl);
+
+      const foot = document.createElement('div');
+      foot.className = 'tile-foot';
+
+      const cueEl = document.createElement('div');
+      cueEl.className = 'tile-cue';
+      cueEl.dataset.role = 'tile-cue';
+      foot.appendChild(cueEl);
+
+      const pingBadge = document.createElement('div');
+      pingBadge.className = 'ping-badge';
+      pingBadge.setAttribute('aria-hidden', 'true');
+      const pingSpan = document.createElement('span');
+      pingSpan.textContent = 'PING!';
+      pingBadge.appendChild(pingSpan);
+
+      tile.appendChild(head);
+      tile.appendChild(center);
+      tile.appendChild(foot);
+      tile.appendChild(pingBadge);
+      return tile;
+    }
+
+    function ensureTiles(cameras) {
+      const existing = Array.from(grid.children).map((el) => el.dataset.camId);
+      const next = cameras.map((c) => String(c.id));
+      if (existing.length === next.length && existing.every((id, i) => id === next[i])) {
+        return;
+      }
+      grid.innerHTML = '';
+      cameras.forEach((cam) => grid.appendChild(createTile(cam)));
+    }
+
+    function triggerPing(ping) {
+      if (!ping || !ping.id) return;
+      const cameras = Array.isArray(currentState.cameras) ? currentState.cameras : DEFAULT_CAMS;
+      const targets = ping.target === 'all'
+        ? cameras.map((c) => c.id)
+        : [Number(ping.target)];
+
+      targets.forEach((camId) => {
+        const tile = grid.querySelector(`[data-cam-id="${camId}"]`);
+        if (!tile) return;
+        tile.classList.remove('is-ping');
+        void tile.offsetWidth;
+        tile.classList.add('is-ping');
+
+        if (pingTimers.has(camId)) clearTimeout(pingTimers.get(camId));
+        const t = setTimeout(() => {
+          tile.classList.remove('is-ping');
+          pingTimers.delete(camId);
+        }, 1750);
+        pingTimers.set(camId, t);
+      });
+    }
+
+    function updateCueDisplays() {
+      const cue = currentState.cue;
+      const cameras = Array.isArray(currentState.cameras) ? currentState.cameras : DEFAULT_CAMS;
+      const nowServer = Date.now() + serverOffsetMs;
+
+      let active = Boolean(cue && cue.text);
+      let remainMs = 0;
+      let hasExpiry = false;
+
+      if (active && Number(cue.expiresAt) > 0) {
+        hasExpiry = true;
+        remainMs = cue.expiresAt - nowServer;
+        if (remainMs <= 0) {
+          active = false;
+        }
+      }
+
+      cueBanner.classList.remove('show', 'level-info', 'level-warn', 'level-urgent');
+
+      if (!active) {
+        cueBannerTimer.style.display = 'none';
+        cueBar.style.display = 'none';
+        cameras.forEach((cam) => {
+          const tileCue = grid.querySelector(`[data-cam-id="${cam.id}"] [data-role="tile-cue"]`);
+          if (tileCue) {
+            tileCue.className = 'tile-cue';
+            tileCue.textContent = '';
+          }
+        });
+        return;
+      }
+
+      const lvl = ['info', 'warn', 'urgent'].includes(cue.level) ? cue.level : 'info';
+      const prefix = lvl === 'urgent' ? 'URGENT' : lvl === 'warn' ? 'PERHATIAN' : 'CUE';
+      cueBanner.classList.add('show', `level-${lvl}`);
+      cueBannerTag.textContent = `${prefix} • ${targetLabel(cue.target)}`;
+      cueBannerText.textContent = cue.text;
+
+      if (hasExpiry) {
+        const remSec = Math.ceil(remainMs / 1000);
+        cueBannerTimer.style.display = 'inline-block';
+        cueBannerTimer.textContent = `${remSec}d`;
+        const totalMs = Math.max(1000, cue.expiresAt - (Number(cue.sentAt) || (cue.expiresAt - remainMs)));
+        const pct = Math.max(0, Math.min(100, (remainMs / totalMs) * 100));
+        cueBar.style.display = 'block';
+        cueBarFill.style.width = `${pct}%`;
+      } else {
+        cueBannerTimer.style.display = 'none';
+        cueBar.style.display = 'none';
+      }
+
+      cameras.forEach((cam) => {
+        const tileCue = grid.querySelector(`[data-cam-id="${cam.id}"] [data-role="tile-cue"]`);
+        if (!tileCue) return;
+        const forThisCam = cue.target === 'all' || String(cue.target) === String(cam.id);
+        if (forThisCam) {
+          tileCue.className = `tile-cue show level-${lvl}`;
+          tileCue.textContent = cue.text;
+        } else {
+          tileCue.className = 'tile-cue';
+          tileCue.textContent = '';
+        }
+      });
+    }
+
+    function applyState(snapshot) {
+      if (typeof snapshot.serverTime === 'number') {
+        serverOffsetMs = snapshot.serverTime - Date.now();
+      }
+      currentState = snapshot;
+      const cameras = Array.isArray(snapshot.cameras) && snapshot.cameras.length > 0
+        ? snapshot.cameras
+        : DEFAULT_CAMS;
+
+      ensureTiles(cameras);
+
+      const onlineCams = snapshot.onlineCams || {};
+      const activeCams = Object.values(onlineCams).reduce((a, b) => a + (Number(b) || 0), 0);
+      clientsMeta.textContent = `${activeCams} kamera • ${snapshot.directors || 0} sutradara • ${snapshot.multiviews || 0} multiview`;
+
+      const pgmCam = findCam(snapshot.pgmId);
+      const prvCam = findCam(snapshot.prvId);
+      pgmSummary.textContent = pgmCam ? pgmCam.name : 'OFF AIR';
+      prvSummary.textContent = prvCam ? prvCam.name : 'KOSONG';
+
+      cameras.forEach((cam) => {
+        const tile = grid.querySelector(`[data-cam-id="${cam.id}"]`);
+        if (!tile) return;
+
+        const isLive = snapshot.pgmId === cam.id;
+        const isPrv = snapshot.prvId === cam.id;
+        tile.classList.toggle('is-live', isLive);
+        tile.classList.toggle('is-prv', !isLive && isPrv);
+
+        const badge = tile.querySelector('[data-role="badge"]');
+        const status = tile.querySelector('[data-role="status"]');
+        if (isLive) {
+          badge.textContent = 'LIVE';
+          status.textContent = 'ON AIR';
+        } else if (isPrv) {
+          badge.textContent = 'PRV';
+          status.textContent = 'PREVIEW';
+        } else {
+          badge.textContent = 'STBY';
+          status.textContent = 'STANDBY';
+        }
+
+        tile.querySelector('[data-role="name"]').textContent = cam.name || `CAM ${cam.id}`;
+        tile.querySelector('[data-role="note"]').textContent = cam.note || 'Siaga';
+
+        const count = Number(onlineCams[String(cam.id)]) || 0;
+        const onlineChip = tile.querySelector('[data-role="online-chip"]');
+        onlineChip.classList.toggle('connected', count > 0);
+        tile.querySelector('[data-role="online-text"]').textContent = count > 0 ? `${count} aktif` : 'Offline';
+      });
+
+      const nextPingId = snapshot.ping ? Number(snapshot.ping.id) || 0 : 0;
+      if (!hasInitialSnapshot) {
+        lastPingId = nextPingId;
+        hasInitialSnapshot = true;
+      } else if (nextPingId > lastPingId) {
+        lastPingId = nextPingId;
+        triggerPing(snapshot.ping);
+      }
+
+      updateCueDisplays();
+    }
+
+    function updateClock() {
+      const now = new Date(Date.now() + serverOffsetMs);
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      clockEl.textContent = `${hh}:${mm}:${ss}`;
+    }
+
+    function toggleCleanMode() {
+      const on = document.body.classList.toggle('clean-mode');
+      cleanBtn.classList.toggle('active', on);
+    }
+
+    cleanBtn.addEventListener('click', toggleCleanMode);
+    grid.addEventListener('dblclick', toggleCleanMode);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.body.classList.contains('clean-mode')) {
+        toggleCleanMode();
+      }
+    });
+
+    fullscreenBtn.addEventListener('click', async () => {
+      const el = document.documentElement;
+      const reqFs = el.requestFullscreen || el.webkitRequestFullscreen;
+      const exitFs = document.exitFullscreen || document.webkitExitFullscreen;
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (!reqFs) return;
+      try {
+        if (fsEl && exitFs) {
+          await exitFs.call(document);
+        } else {
+          await reqFs.call(el);
+        }
+      } catch {
+        // Abaikan bila browser menolak fullscreen
+      }
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      const active = Boolean(document.fullscreenElement);
+      fullscreenBtn.classList.toggle('active', active);
+      fullscreenBtn.textContent = active ? 'Keluar' : 'Full';
+    });
+
+    updateClock();
+    setInterval(updateClock, 1000);
+    setInterval(() => {
+      if (currentState.cue && currentState.cue.text && Number(currentState.cue.expiresAt) > 0) {
+        updateCueDisplays();
+      }
+    }, 300);
+
+    applyState(currentState);
+
+    function connectSSE() {
+      const es = new EventSource('/api/events?role=multiview');
+      es.onopen = () => setConnection('online', 'Terhubung');
+      es.onmessage = (event) => {
+        try {
+          applyState(JSON.parse(event.data));
+        } catch {
+          // Abaikan payload rusak
+        }
+      };
+      es.onerror = () => setConnection('offline', 'Menyambung...');
+    }
+
+    connectSSE();
+  </script>
+</body>
+</html>

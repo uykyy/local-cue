@@ -1,0 +1,2174 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Tally &amp; Kamera — Local Cue Hub</title>
+  <style>
+    :root {
+      --bg-stby: #060a09;
+      --bg-prv: #047857;
+      --bg-prv-2: #065f46;
+      --bg-live: #dc2626;
+      --bg-live-2: #991b1b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: rgba(255, 255, 255, 0.14);
+      --emerald: #10b981;
+      --emerald-text: #6ee7b7;
+      --warn: #f59e0b;
+      --live: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg-stby);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    body {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding:
+        max(12px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      transition: background 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    /* Tally states */
+    body[data-tally="stby"] {
+      background: radial-gradient(circle at center, #0e1614 0%, #060a09 72%);
+      box-shadow: inset 0 0 0 3px rgba(148, 163, 184, 0.14);
+    }
+
+    body[data-tally="prv"] {
+      background: radial-gradient(circle at center, #10b981 0%, var(--bg-prv) 58%, var(--bg-prv-2) 100%);
+      box-shadow: inset 0 0 0 6px rgba(167, 243, 208, 0.55);
+    }
+
+    body[data-tally="live"] {
+      background: radial-gradient(circle at center, #ef4444 0%, var(--bg-live) 56%, var(--bg-live-2) 100%);
+      box-shadow: inset 0 0 0 8px rgba(254, 202, 202, 0.8);
+      animation: liveBorder 1.3s ease-in-out infinite alternate;
+    }
+
+    @keyframes liveBorder {
+      from {
+        box-shadow: inset 0 0 0 6px rgba(254, 202, 202, 0.45);
+      }
+      to {
+        box-shadow: inset 0 0 0 11px rgba(255, 255, 255, 0.9);
+      }
+    }
+
+    /* Auto-dim layer during standby only */
+    .dim-layer {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 3;
+      transition: opacity 0.25s ease;
+    }
+
+    body.dim-mode[data-tally="stby"]:not(.alert-awake) .dim-layer {
+      opacity: 0.62;
+    }
+
+    /* Ping flash overlay */
+    .ping-flash {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      background: rgba(245, 158, 11, 0.9);
+    }
+
+    .ping-flash.active {
+      animation: pingPulse 0.48s ease-in-out 4 forwards;
+    }
+
+    @keyframes pingPulse {
+      0%, 100% { opacity: 0; }
+      40%, 60% { opacity: 1; }
+    }
+
+    .ping-banner {
+      background: #111827;
+      color: #fef3c7;
+      border: 3px solid #fde68a;
+      border-radius: 20px;
+      padding: 18px 28px;
+      text-align: center;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .ping-banner strong {
+      display: block;
+      font-size: clamp(24px, 6vw, 42px);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+    }
+
+    .ping-banner span {
+      display: block;
+      margin-top: 4px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: #fcd34d;
+    }
+
+    /* Top & Bottom bars */
+    .topbar, .bottombar {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    body.clean-mode .topbar {
+      opacity: 0;
+      transform: translateY(-10px);
+      pointer-events: none;
+    }
+
+    body.clean-mode .bottombar {
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+    }
+
+    .top-left, .top-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .pill-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(8, 13, 12, 0.56);
+      backdrop-filter: blur(8px);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .pill-btn:hover {
+      background: rgba(8, 13, 12, 0.78);
+    }
+
+    .pill-btn.icon-only {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    .obs-pill {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: rgba(6, 78, 59, 0.78);
+      border: 1px solid rgba(110, 231, 183, 0.55);
+      backdrop-filter: blur(8px);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #d1fae5;
+      white-space: nowrap;
+    }
+
+    .obs-pill.show {
+      display: inline-flex;
+    }
+
+    .obs-pill.has-viewer {
+      background: rgba(153, 27, 27, 0.85);
+      border-color: rgba(254, 202, 202, 0.7);
+      color: #fee2e2;
+    }
+
+    .obs-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #34d399;
+      animation: recBlink 1.2s ease-in-out infinite;
+    }
+
+    .obs-pill.has-viewer .obs-dot {
+      background: #f87171;
+    }
+
+    @keyframes recBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .conn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: rgba(8, 13, 12, 0.56);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+
+    .conn-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+
+    .conn-pill.online .conn-dot {
+      background: #34d399;
+      box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.25);
+    }
+
+    .conn-pill.offline {
+      border-color: rgba(254, 202, 202, 0.65);
+      color: #fecaca;
+    }
+
+    .conn-pill.offline .conn-dot {
+      background: #f87171;
+    }
+
+    /* Floating Camera Preview PiP */
+    .preview-pip {
+      position: fixed;
+      top: calc(max(12px, env(safe-area-inset-top)) + 48px);
+      right: max(14px, env(safe-area-inset-right));
+      z-index: 9;
+      width: clamp(168px, 34vw, 260px);
+      aspect-ratio: 16 / 9;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #000;
+      border: 2px solid rgba(110, 231, 183, 0.65);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      display: none;
+      cursor: pointer;
+      transition: width 0.2s ease, border-color 0.2s ease;
+    }
+
+    .preview-pip.show {
+      display: block;
+    }
+
+    .preview-pip.expanded {
+      width: min(92vw, 640px);
+    }
+
+    body[data-tally="live"] .preview-pip {
+      border-color: rgba(254, 202, 202, 0.9);
+    }
+
+    body[data-tally="prv"] .preview-pip {
+      border-color: rgba(167, 243, 208, 0.9);
+    }
+
+    .preview-pip video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      background: #000;
+    }
+
+    .preview-pip.expanded video {
+      object-fit: contain;
+    }
+
+    .preview-pip video.mirror {
+      transform: scaleX(-1);
+    }
+
+    .pip-badge {
+      position: absolute;
+      left: 5px;
+      bottom: 5px;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.68);
+      color: #e2e8f0;
+      pointer-events: none;
+    }
+
+    .pip-flip-btn {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      width: 24px;
+      height: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 999px;
+      background: rgba(8, 13, 12, 0.72);
+      color: #f8fafc;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .pip-flip-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* Center Stage */
+    .stage {
+      position: relative;
+      z-index: 6;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px 8px;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .status-word {
+      font-size: clamp(54px, 16vw, 152px);
+      font-weight: 900;
+      line-height: 0.95;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #ffffff;
+      text-shadow: 0 6px 28px rgba(0, 0, 0, 0.32);
+    }
+
+    body[data-tally="stby"] .status-word {
+      color: #cbd5e1;
+      text-shadow: none;
+      letter-spacing: 0.08em;
+      font-size: clamp(42px, 12vw, 110px);
+    }
+
+    .cam-meta-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .cam-name-main {
+      font-size: clamp(22px, 5.4vw, 44px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: rgba(255, 255, 255, 0.96);
+    }
+
+    body[data-tally="stby"] .cam-name-main {
+      color: #e2e8f0;
+    }
+
+    .cam-note-main {
+      font-size: clamp(13px, 2.8vw, 18px);
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.8);
+      max-width: 90vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    body[data-tally="stby"] .cam-note-main {
+      color: #7e928d;
+    }
+
+    .tap-hint {
+      margin-top: 10px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: rgba(255, 255, 255, 0.52);
+      transition: opacity 0.2s ease;
+    }
+
+    body.clean-mode .tap-hint {
+      opacity: 0;
+    }
+
+    /* Cue Overlay Card */
+    .cue-card {
+      position: relative;
+      z-index: 12;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto 10px;
+      border-radius: 18px;
+      background: rgba(9, 14, 13, 0.94);
+      border: 2px solid var(--emerald);
+      overflow: hidden;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+      display: none;
+      flex-direction: column;
+    }
+
+    .cue-card.show {
+      display: flex;
+      animation: cuePop 0.18s ease-out;
+    }
+
+    @keyframes cuePop {
+      from { opacity: 0; transform: translateY(14px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .cue-card.level-info { border-color: #34d399; }
+
+    .cue-card.level-warn {
+      border-color: #fbbf24;
+      background: rgba(28, 20, 6, 0.95);
+    }
+
+    .cue-card.level-urgent {
+      border-color: #fef08a;
+      background: rgba(127, 29, 29, 0.96);
+      animation: cueUrgent 0.65s ease-in-out infinite alternate;
+    }
+
+    @keyframes cueUrgent {
+      from {
+        border-color: #fecaca;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      }
+      to {
+        border-color: #fef08a;
+        box-shadow: 0 0 0 5px rgba(254, 240, 138, 0.6), 0 18px 46px rgba(0, 0, 0, 0.6);
+      }
+    }
+
+    .cue-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px 4px;
+    }
+
+    .cue-badge-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--emerald-text);
+    }
+
+    .cue-card.level-warn .cue-badge-group { color: #fde68a; }
+    .cue-card.level-urgent .cue-badge-group { color: #fef08a; }
+
+    .cue-timer {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #f8fafc;
+    }
+
+    .cue-dismiss {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .cue-text {
+      padding: 4px 16px 14px;
+      font-size: clamp(20px, 5vw, 34px);
+      font-weight: 800;
+      line-height: 1.22;
+      color: #ffffff;
+      word-break: break-word;
+      text-align: center;
+    }
+
+    .cue-progress {
+      height: 5px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .cue-progress-fill {
+      height: 100%;
+      width: 100%;
+      background: #34d399;
+      transition: width 0.25s linear;
+    }
+
+    .cue-card.level-warn .cue-progress-fill { background: #fbbf24; }
+    .cue-card.level-urgent .cue-progress-fill { background: #fef08a; }
+
+    /* Bottom controls */
+    .bottombar {
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(8, 13, 12, 0.62);
+      backdrop-filter: blur(8px);
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 11px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background 0.14s, border-color 0.14s, color 0.14s;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(8, 13, 12, 0.85);
+    }
+
+    .ctrl-btn.active {
+      background: rgba(16, 185, 129, 0.28);
+      border-color: rgba(110, 231, 183, 0.72);
+      color: #d1fae5;
+    }
+
+    .ctrl-btn.share-primary {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: rgba(52, 211, 153, 0.6);
+      color: #d1fae5;
+    }
+
+    .ctrl-btn.share-primary.streaming {
+      background: rgba(220, 38, 38, 0.88);
+      border-color: rgba(254, 202, 202, 0.85);
+      color: #fff;
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(4, 8, 7, 0.82);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 390px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #111817;
+      border: 1px solid #2b423c;
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 22px 52px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .modal-head h2 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #f4f7f6;
+    }
+
+    .picker-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .picker-btn {
+      appearance: none;
+      border: 1px solid #1e2d29;
+      border-radius: 14px;
+      background: #16201e;
+      color: #e8eeec;
+      padding: 14px 12px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: border-color 0.14s, background 0.14s;
+    }
+
+    .picker-btn:hover {
+      background: #1c2825;
+      border-color: #2b423c;
+    }
+
+    .picker-btn.current {
+      border-color: rgba(16, 185, 129, 0.7);
+      background: rgba(16, 185, 129, 0.16);
+    }
+
+    .picker-ch {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #8ea09b;
+    }
+
+    .picker-name {
+      font-size: 16px;
+      font-weight: 800;
+      color: #f4f7f6;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .picker-note {
+      font-size: 11px;
+      color: #8ea09b;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #8ea09b;
+    }
+
+    .seg-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      flex: 1;
+      min-width: 72px;
+      border: 1px solid #1e2d29;
+      background: #16201e;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 9px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: rgba(16, 185, 129, 0.7);
+      color: #6ee7b7;
+    }
+
+    .select-input {
+      width: 100%;
+      border: 1px solid #2b423c;
+      border-radius: 10px;
+      background: #0c1312;
+      color: #f4f7f6;
+      font-family: inherit;
+      font-size: 13px;
+      padding: 9px 10px;
+      outline: none;
+    }
+
+    .modal-note {
+      font-size: 12px;
+      line-height: 1.48;
+      color: #9fb0ab;
+    }
+
+    .url-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #6ee7b7;
+      background: #0b1110;
+      border: 1px solid #1f332e;
+      border-radius: 10px;
+      padding: 10px 12px;
+      word-break: break-all;
+      user-select: text;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: none;
+      border-radius: 11px;
+      background: #10b981;
+      color: #03150e;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 11px 14px;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      border: 1px solid #2b423c;
+      border-radius: 11px;
+      background: #16201e;
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 11px 12px;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      top: 66px;
+      transform: translate(-50%, -12px);
+      z-index: 50;
+      background: rgba(17, 24, 23, 0.94);
+      border: 1px solid #2b423c;
+      color: #f1f5f9;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    @media (orientation: landscape) and (max-height: 460px) {
+      .preview-pip {
+        width: 96px;
+        top: calc(max(10px, env(safe-area-inset-top)) + 42px);
+      }
+      .preview-pip.expanded {
+        width: 220px;
+      }
+      .status-word {
+        font-size: clamp(44px, 24vh, 118px);
+      }
+      .cam-name-main {
+        font-size: clamp(18px, 6.5vh, 30px);
+      }
+      .cue-text {
+        font-size: clamp(18px, 6.5vh, 28px);
+        padding: 4px 14px 10px;
+      }
+      .tap-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body data-tally="stby">
+  <div class="dim-layer" aria-hidden="true"></div>
+
+  <div class="ping-flash" id="ping-flash" aria-hidden="true">
+    <div class="ping-banner">
+      <strong>PING!</strong>
+      <span>PERHATIAN DARI SUTRADARA</span>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="top-left">
+      <a href="/" class="pill-btn icon-only" aria-label="Kembali ke Hub Utama" title="Kembali ke Hub Utama">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 18l-6-6 6-6"></path>
+        </svg>
+      </a>
+      <button type="button" class="pill-btn" id="switch-cam-btn" title="Ganti channel kamera">
+        <span id="ch-pill-label">CH 1</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 9l6 6 6-6"></path>
+        </svg>
+      </button>
+      <div class="obs-pill" id="obs-pill">
+        <span class="obs-dot"></span>
+        <span id="obs-pill-text">OBS: 0</span>
+      </div>
+    </div>
+
+    <div class="top-right">
+      <div class="conn-pill" id="conn-pill">
+        <span class="conn-dot"></span>
+        <span id="conn-text">Menyambung...</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mini Preview PiP for Video Share -->
+  <div class="preview-pip" id="preview-pip" title="Ketuk untuk perbesar atau perkecil preview">
+    <video id="local-preview" autoplay muted playsinline></video>
+    <span class="pip-badge" id="pip-res-badge">720p</span>
+    <button type="button" class="pip-flip-btn" id="pip-flip-btn" aria-label="Ganti lensa depan atau belakang" title="Balik kamera">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path>
+        <path d="M21 3v5h-5"></path>
+        <path d="M21 12a9 9 0 0 1-15 6.7L3 16"></path>
+        <path d="M3 21v-5h5"></path>
+      </svg>
+    </button>
+  </div>
+
+  <main class="stage" id="stage" title="Ketuk untuk mode layar bersih">
+    <div class="status-word" id="status-word">STANDBY</div>
+    <div class="cam-meta-box">
+      <div class="cam-name-main" id="cam-name">CAM 1</div>
+      <div class="cam-note-main" id="cam-note">Menunggu sinyal server...</div>
+    </div>
+    <div class="tap-hint">Ketuk layar untuk sembunyikan / tampilkan tombol</div>
+  </main>
+
+  <section class="cue-card level-info" id="cue-card" aria-live="assertive">
+    <div class="cue-head">
+      <div class="cue-badge-group">
+        <span id="cue-level-label">CUE SUTRADARA</span>
+        <span class="cue-timer" id="cue-timer" style="display:none;"></span>
+      </div>
+      <button type="button" class="cue-dismiss" id="cue-dismiss-btn">Tutup</button>
+    </div>
+    <div class="cue-text" id="cue-text"></div>
+    <div class="cue-progress" id="cue-progress" style="display:none;">
+      <div class="cue-progress-fill" id="cue-progress-fill"></div>
+    </div>
+  </section>
+
+  <footer class="bottombar">
+    <button type="button" class="ctrl-btn share-primary" id="share-btn">Share: OFF</button>
+    <button type="button" class="ctrl-btn" id="video-settings-btn">Set Video</button>
+    <button type="button" class="ctrl-btn" id="fullscreen-btn">Full</button>
+    <button type="button" class="ctrl-btn" id="sound-btn">Suara: OFF</button>
+    <button type="button" class="ctrl-btn active" id="vibrate-btn">Getar: ON</button>
+    <button type="button" class="ctrl-btn" id="dim-btn">Redup: OFF</button>
+    <button type="button" class="ctrl-btn" id="wake-btn">Aktif</button>
+  </footer>
+
+  <!-- Camera Picker Modal -->
+  <div class="modal-backdrop" id="picker-modal" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="picker-title">Pilih Channel Kamera</h2>
+        <button type="button" class="pill-btn" id="close-picker-btn" style="padding:5px 11px;">Tutup</button>
+      </div>
+      <div class="picker-grid" id="picker-grid"></div>
+    </div>
+  </div>
+
+  <!-- Video Settings Modal -->
+  <div class="modal-backdrop" id="video-modal" role="dialog" aria-modal="true" aria-labelledby="video-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="video-title">Pengaturan Share Video OBS</h2>
+        <button type="button" class="pill-btn" id="close-video-btn" style="padding:5px 11px;">Tutup</button>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Posisi Lensa</span>
+        <div class="seg-row" id="facing-row">
+          <button type="button" class="seg-btn active" data-facing="environment">Belakang</button>
+          <button type="button" class="seg-btn" data-facing="user">Depan</button>
+        </div>
+      </div>
+
+      <div class="field-group" id="device-field" style="display:none;">
+        <span class="field-label">Pilih Lensa Spesifik (Opsional)</span>
+        <select id="device-select" class="select-input">
+          <option value="">Otomatis sesuai posisi lensa</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Resolusi</span>
+        <div class="seg-row" id="res-row">
+          <button type="button" class="seg-btn" data-res="480p">480p</button>
+          <button type="button" class="seg-btn active" data-res="720p">720p</button>
+          <button type="button" class="seg-btn" data-res="1080p">1080p</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Frame Rate</span>
+        <div class="seg-row" id="fps-row">
+          <button type="button" class="seg-btn" data-fps="24">24 fps</button>
+          <button type="button" class="seg-btn active" data-fps="30">30 fps</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Opsi Tambahan</span>
+        <div class="seg-row">
+          <button type="button" class="seg-btn" id="audio-toggle-btn">Mikrofon: OFF</button>
+          <button type="button" class="seg-btn active" id="preview-toggle-btn">Preview: ON</button>
+        </div>
+      </div>
+
+      <p class="modal-note">
+        Putar HP mendatar (<em>landscape</em>) agar rasio gambar 16:9 penuh di OBS. Gunakan 720p atau 480p bila lebih dari 2 kamera aktif bersamaan di Wi-Fi.
+      </p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="cancel-video-btn">Batal</button>
+        <button type="button" class="btn-primary" id="apply-video-btn">Simpan</button>
+      </div>
+    </div>
+  </div>   <!-- HTTPS Required Modal -->
+  <div class="modal-backdrop" id="https-modal" role="dialog" aria-modal="true" aria-labelledby="https-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="https-title">Butuh Alamat HTTPS</h2>
+        <button type="button" class="pill-btn" id="close-https-btn" style="padding:5px 11px;">Tutup</button>
+      </div>
+      <p class="modal-note" id="https-modal-desc">
+        Browser HP memblokir akses kamera di alamat HTTP biasa. Buka versi HTTPS lokal di bawah ini untuk mengaktifkan share video ke OBS dan fitur layar tetap aktif.
+      </p>
+      <div class="url-box" id="https-url-box">-</div>
+      <p class="modal-note" id="https-warn-hint">
+        Saat pertama kali dibuka, pilih <strong>Lanjutan → Lanjutkan</strong> (Chrome Android) atau <strong>Tampilkan Detail → kunjungi situs web ini</strong> (Safari iPhone).
+      </p>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="dismiss-https-btn">Nanti</button>
+        <a class="btn-primary" id="open-https-link" href="#">Buka HTTPS</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const DEFAULT_CAMS = [
+      { id: 1, name: 'CAM 1', note: 'Wide / Utama' },
+      { id: 2, name: 'CAM 2', note: 'Medium' },
+      { id: 3, name: 'CAM 3', note: 'Close-Up' },
+      { id: 4, name: 'CAM 4', note: 'Angle Bebas' },
+    ];
+
+    const RES_MAP = {
+      '480p': { w: 854, h: 480, bitrate: 1200000 },
+      '720p': { w: 1280, h: 720, bitrate: 2500000 },
+      '1080p': { w: 1920, h: 1080, bitrate: 4500000 },
+    };
+
+    function parseInitialCamId() {
+      const params = new URLSearchParams(window.location.search);
+      const num = Number(params.get('id'));
+      if (Number.isInteger(num) && num >= 1) return num;
+      return 1;
+    }
+
+    function genPeerId() {
+      return 's_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    }
+
+    let currentCamId = parseInitialCamId();
+    let currentState = {
+      cameras: DEFAULT_CAMS,
+      pgmId: null,
+      prvId: 1,
+      httpsEnabled: false,
+      httpsPort: 8443,
+      obsViewers: {},
+      cue: { id: 0, text: '', target: 'all', level: 'info', sentAt: 0, expiresAt: 0 },
+      ping: { id: 0, target: 'all', sentAt: 0 },
+    };
+
+    let serverOffsetMs = 0;
+    let hasInitialSnapshot = false;
+    let lastPingId = 0;
+    let lastCueId = 0;
+    let lastTally = 'stby';
+    let dismissedCueId = 0;
+
+    let soundEnabled = false;
+    let vibrateEnabled = typeof navigator.vibrate === 'function';
+    let dimEnabled = false;
+    let audioCtx = null;
+    let wakeLockObj = null;
+    let es = null;
+    let pingTimeout = null;
+    let toastTimer = null;
+
+    // WebRTC State
+    const videoSettings = {
+      facing: 'environment',
+      deviceId: '',
+      res: '720p',
+      fps: 30,
+      audio: false,
+      showPreview: true,
+    };
+    const draftSettings = { ...videoSettings };
+    let localStream = null;
+    let isSharing = false;
+    let isBusyStarting = false;
+    let rtcEs = null;
+    let myRtcPeerId = genPeerId();
+    const pcs = new Map(); // receiverPeerId -> { pc, pendingCandidates: [] }
+
+    // Elements
+    const chPillLabel = document.getElementById('ch-pill-label');
+    const switchCamBtn = document.getElementById('switch-cam-btn');
+    const obsPill = document.getElementById('obs-pill');
+    const obsPillText = document.getElementById('obs-pill-text');
+    const connPill = document.getElementById('conn-pill');
+    const connText = document.getElementById('conn-text');
+    const previewPip = document.getElementById('preview-pip');
+    const localPreview = document.getElementById('local-preview');
+    const pipResBadge = document.getElementById('pip-res-badge');
+    const pipFlipBtn = document.getElementById('pip-flip-btn');
+    const stage = document.getElementById('stage');
+    const statusWord = document.getElementById('status-word');
+    const camNameEl = document.getElementById('cam-name');
+    const camNoteEl = document.getElementById('cam-note');
+    const pingFlash = document.getElementById('ping-flash');
+    const cueCard = document.getElementById('cue-card');
+    const cueLevelLabel = document.getElementById('cue-level-label');
+    const cueTimerEl = document.getElementById('cue-timer');
+    const cueTextEl = document.getElementById('cue-text');
+    const cueDismissBtn = document.getElementById('cue-dismiss-btn');
+    const cueProgress = document.getElementById('cue-progress');
+    const cueProgressFill = document.getElementById('cue-progress-fill');
+    const shareBtn = document.getElementById('share-btn');
+    const videoSettingsBtn = document.getElementById('video-settings-btn');
+    const fullscreenBtn = document.getElementById('fullscreen-btn');
+    const soundBtn = document.getElementById('sound-btn');
+    const vibrateBtn = document.getElementById('vibrate-btn');
+    const dimBtn = document.getElementById('dim-btn');
+    const wakeBtn = document.getElementById('wake-btn');
+    const pickerModal = document.getElementById('picker-modal');
+    const pickerGrid = document.getElementById('picker-grid');
+    const closePickerBtn = document.getElementById('close-picker-btn');
+    const videoModal = document.getElementById('video-modal');
+    const closeVideoBtn = document.getElementById('close-video-btn');
+    const cancelVideoBtn = document.getElementById('cancel-video-btn');
+    const applyVideoBtn = document.getElementById('apply-video-btn');
+    const facingRow = document.getElementById('facing-row');
+    const deviceField = document.getElementById('device-field');
+    const deviceSelect = document.getElementById('device-select');
+    const resRow = document.getElementById('res-row');
+    const fpsRow = document.getElementById('fps-row');
+    const audioToggleBtn = document.getElementById('audio-toggle-btn');
+    const previewToggleBtn = document.getElementById('preview-toggle-btn');
+    const httpsModal = document.getElementById('https-modal');
+    const httpsModalDesc = document.getElementById('https-modal-desc');
+    const httpsUrlBox = document.getElementById('https-url-box');
+    const httpsWarnHint = document.getElementById('https-warn-hint');
+    const openHttpsLink = document.getElementById('open-https-link');
+    const closeHttpsBtn = document.getElementById('close-https-btn');
+    const dismissHttpsBtn = document.getElementById('dismiss-https-btn');
+    const toastEl = document.getElementById('toast');
+if (!vibrateEnabled) {
+      vibrateBtn.textContent = 'Getar: N/A';
+      vibrateBtn.classList.remove('active');
+      vibrateBtn.disabled = true;
+    }
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2500);
+    }
+
+    function isCameraSupported() {
+      return Boolean(
+        window.isSecureContext &&
+        navigator.mediaDevices &&
+        typeof navigator.mediaDevices.getUserMedia === 'function' &&
+        typeof window.RTCPeerConnection === 'function'
+      );
+    }
+
+    function buildHttpsCamUrl() {
+      const port = currentState.httpsPort || 8443;
+      return `https://${window.location.hostname}:${port}/cam?id=${encodeURIComponent(currentCamId)}`;
+    }
+
+    function showHttpsPrompt() {
+      const url = buildHttpsCamUrl();
+      httpsUrlBox.textContent = url;
+      if (currentState.httpsEnabled === false) {
+        httpsModalDesc.textContent = 'Server HTTPS belum aktif karena sertifikat di ~/local-cue/certs/ belum tersedia.';
+        httpsWarnHint.textContent = 'Buat key.pem dan cert.pem lalu restart server dengan ~/local-cue/start.sh.';
+        openHttpsLink.style.display = 'none';
+      } else {
+        httpsModalDesc.textContent = 'Browser HP memblokir kamera di alamat HTTP biasa. Buka alamat HTTPS lokal di bawah ini untuk share video ke OBS.';
+        httpsWarnHint.innerHTML = 'Saat pertama kali dibuka, pilih <strong>Lanjutan → Lanjutkan</strong> (Chrome Android) atau <strong>Tampilkan Detail → kunjungi situs web ini</strong> (Safari iPhone).';
+        openHttpsLink.href = url;
+        openHttpsLink.style.display = 'inline-block';
+      }
+      httpsModal.classList.add('open');
+    }
+
+    function ensureAudioContext() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      } catch {
+        return null;
+      }
+    }
+
+    function playTone(freq, startOffset, duration, volume = 0.14) {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime + startOffset);
+        gain.gain.exponentialRampToValueAtTime(volume, ctx.currentTime + startOffset + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + startOffset + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + startOffset);
+        osc.stop(ctx.currentTime + startOffset + duration + 0.02);
+      } catch {
+        // Abaikan jika browser memblokir audio
+      }
+    }
+
+    function playAlertSound(kind) {
+      if (!soundEnabled) return;
+      if (kind === 'ping') {
+        playTone(880, 0, 0.14, 0.18);
+        playTone(1175, 0.17, 0.18, 0.18);
+      } else if (kind === 'urgent') {
+        playTone(980, 0, 0.11, 0.18);
+        playTone(980, 0.15, 0.11, 0.18);
+        playTone(1240, 0.30, 0.16, 0.2);
+      } else if (kind === 'live') {
+        playTone(740, 0, 0.16, 0.13);
+      } else if (kind === 'cue') {
+        playTone(660, 0, 0.13, 0.12);
+      } else if (kind === 'confirm') {
+        playTone(580, 0, 0.08, 0.1);
+      }
+    }
+
+    function doVibrate(pattern) {
+      if (!vibrateEnabled || typeof navigator.vibrate !== 'function') return;
+      try {
+        navigator.vibrate(pattern);
+      } catch {
+        // Abaikan jika tidak diizinkan browser
+      }
+    }
+
+    function setConnection(status, label) {
+      connPill.classList.remove('online', 'offline');
+      if (status === 'online') connPill.classList.add('online');
+      if (status === 'offline') connPill.classList.add('offline');
+      connText.textContent = label;
+    }
+
+    function countObsViewers() {
+      const fromServer = currentState.obsViewers
+        ? Number(currentState.obsViewers[String(currentCamId)]) || 0
+        : 0;
+      return Math.max(fromServer, pcs.size);
+    }
+
+    function updateShareUI() {
+      if (isSharing) {
+        const viewers = countObsViewers();
+        shareBtn.classList.add('streaming');
+        shareBtn.textContent = viewers > 0 ? `Share: ON (${viewers})` : 'Share: ON';
+        obsPill.classList.add('show');
+        obsPill.classList.toggle('has-viewer', viewers > 0);
+        obsPillText.textContent = `OBS: ${viewers}`;
+        previewPip.classList.toggle('show', Boolean(videoSettings.showPreview && localStream));
+        localPreview.classList.toggle('mirror', !videoSettings.deviceId && videoSettings.facing === 'user');
+        pipResBadge.textContent = videoSettings.res;
+      } else {
+        shareBtn.classList.remove('streaming');
+        shareBtn.textContent = isBusyStarting ? 'Membuka...' : 'Share: OFF';
+        obsPill.classList.remove('show', 'has-viewer');
+        previewPip.classList.remove('show', 'expanded');
+      }
+      shareBtn.disabled = isBusyStarting;
+    }
+
+    // ---- WebRTC Signaling Helpers ----
+    function postRtcSignal(camId, to, signalType, data = null) {
+      return fetch('/api/rtc/signal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          camId,
+          from: myRtcPeerId,
+          to,
+          signalType,
+          data,
+        }),
+      }).catch(() => {});
+    }
+
+    function sendStopBeacon(camId) {
+      if (!navigator.sendBeacon) return;
+      try {
+        const blob = new Blob([JSON.stringify({
+          camId,
+          from: myRtcPeerId,
+          to: 'receivers',
+          signalType: 'stop',
+          data: null,
+        })], { type: 'application/json' });
+        navigator.sendBeacon('/api/rtc/signal', blob);
+      } catch {
+        // Abaikan
+      }
+    }
+
+    function applyBitrateHint(sender) {
+      if (!sender || typeof sender.getParameters !== 'function' || typeof sender.setParameters !== 'function') {
+        return;
+      }
+      const preset = RES_MAP[videoSettings.res] || RES_MAP['720p'];
+      try {
+        const params = sender.getParameters();
+        if (!params.encodings || params.encodings.length === 0) {
+          params.encodings = [{}];
+        }
+        params.encodings[0].maxBitrate = preset.bitrate;
+        params.encodings[0].maxFramerate = videoSettings.fps;
+        sender.setParameters(params).catch(() => {});
+      } catch {
+        // Abaikan bila browser belum mendukung setParameters
+      }
+    }
+
+    function closePeerConnection(receiverId) {
+      const entry = pcs.get(receiverId);
+      if (!entry) return;
+      pcs.delete(receiverId);
+      try {
+        entry.pc.onicecandidate = null;
+        entry.pc.onconnectionstatechange = null;
+        entry.pc.close();
+      } catch {
+        // Abaikan
+      }
+      updateShareUI();
+    }
+
+    function closeAllPeerConnections() {
+      for (const id of Array.from(pcs.keys())) {
+        closePeerConnection(id);
+      }
+    } function attachTracksToPc(pc, stream) {
+      stream.getTracks().forEach((track) => {
+        const sender = pc.addTrack(track, stream);
+        if (track.kind === 'video') {
+          applyBitrateHint(sender);
+        }
+      });
+    }
+
+    async function createOfferForReceiver(receiverId) {
+      if (!isSharing || !localStream || !receiverId) return;
+
+      closePeerConnection(receiverId);
+
+      const pc = new RTCPeerConnection({ iceServers: [] });
+      const entry = { pc, pendingCandidates: [] };
+      pcs.set(receiverId, entry);
+      updateShareUI();
+
+      attachTracksToPc(pc, localStream);
+
+      pc.onicecandidate = (event) => {
+        if (!event.candidate || !isSharing) return;
+        const candData = typeof event.candidate.toJSON === 'function'
+          ? event.candidate.toJSON()
+          : {
+            candidate: event.candidate.candidate,
+            sdpMid: event.candidate.sdpMid,
+            sdpMLineIndex: event.candidate.sdpMLineIndex,
+          };
+        postRtcSignal(currentCamId, receiverId, 'candidate', candData);
+      };
+
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+          closePeerConnection(receiverId);
+        } else {
+          updateShareUI();
+        }
+      };
+
+      try {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        const sdpData = typeof pc.localDescription.toJSON === 'function'
+          ? pc.localDescription.toJSON()
+          : { type: pc.localDescription.type, sdp: pc.localDescription.sdp };
+        await postRtcSignal(currentCamId, receiverId, 'offer', sdpData);
+      } catch {
+        closePeerConnection(receiverId);
+      }
+    }
+
+    async function handleRtcMessage(msg) {
+      if (!msg || typeof msg !== 'object') return;
+
+      if (msg.type === 'init') {
+        if (msg.peerId) myRtcPeerId = msg.peerId;
+        const receivers = Array.isArray(msg.receivers) ? msg.receivers : [];
+        const aliveSet = new Set(receivers);
+        for (const existingId of Array.from(pcs.keys())) {
+          if (!aliveSet.has(existingId)) {
+            closePeerConnection(existingId);
+          }
+        }
+        for (const rId of receivers) {
+          await createOfferForReceiver(rId);
+        }
+        updateShareUI();
+        return;
+      }
+
+      if (msg.type === 'peer-joined' && msg.role === 'receiver') {
+        await createOfferForReceiver(msg.peerId);
+        return;
+      }
+
+      if (msg.type === 'peer-left' && msg.role === 'receiver') {
+        closePeerConnection(msg.peerId);
+        return;
+      }
+
+      if (msg.type === 'replaced') {
+        showToast('Channel kamera ini diambil alih perangkat lain');
+        stopVideoShare(false, false);
+        return;
+      }
+
+      if (msg.type === 'signal') {
+        const fromId = msg.from;
+        if (msg.signalType === 'request-offer') {
+          await createOfferForReceiver(fromId);
+          return;
+        }
+        const entry = pcs.get(fromId);
+        if (!entry) return;
+
+        if (msg.signalType === 'answer' && msg.data) {
+          try {
+            await entry.pc.setRemoteDescription(new RTCSessionDescription(msg.data));
+            const queued = entry.pendingCandidates.splice(0);
+            for (const cand of queued) {
+              await entry.pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+            }
+          } catch {
+            closePeerConnection(fromId);
+          }
+          return;
+        }
+
+        if (msg.signalType === 'candidate' && msg.data) {
+          if (entry.pc.remoteDescription && entry.pc.remoteDescription.type) {
+            entry.pc.addIceCandidate(new RTCIceCandidate(msg.data)).catch(() => {});
+          } else {
+            entry.pendingCandidates.push(msg.data);
+          }
+        }
+      }
+    }
+function connectRtcSender(camId) {
+      if (rtcEs) {
+        rtcEs.close();
+        rtcEs = null;
+      }
+      const url = `/api/rtc/events?role=sender&camId=${encodeURIComponent(camId)}&peerId=${encodeURIComponent(myRtcPeerId)}`;
+      rtcEs = new EventSource(url);
+      rtcEs.onmessage = (event) => {
+        try {
+          handleRtcMessage(JSON.parse(event.data));
+        } catch {
+          // Abaikan payload rusak
+        }
+      };
+    }
+
+    function buildConstraints(settings) {
+      const preset = RES_MAP[settings.res] || RES_MAP['720p'];
+      const video = {
+        width: { ideal: preset.w },
+        height: { ideal: preset.h },
+        frameRate: { ideal: settings.fps, max: settings.fps },
+      };
+      if (settings.deviceId) {
+        video.deviceId = { exact: settings.deviceId };
+      } else {
+        video.facingMode = { ideal: settings.facing };
+      }
+      return {
+        video,
+        audio: settings.audio ? {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        } : false,
+      };
+    }
+
+    function stopLocalTracks() {
+      if (!localStream) return;
+      localStream.getTracks().forEach((t) => {
+        t.onended = null;
+        try { t.stop(); } catch {}
+      });
+      localStream = null;
+      localPreview.srcObject = null;
+    }
+
+    function bindVideoTrackEnded(stream) {
+      const vTrack = stream.getVideoTracks()[0];
+      if (!vTrack) return;
+      vTrack.onended = () => {
+        if (isSharing) {
+          showToast('Akses kamera dihentikan oleh sistem HP');
+          stopVideoShare(true, false);
+        }
+      };
+    }
+
+    async function acquireStream(settings) {
+      const constraints = buildConstraints(settings);
+      return navigator.mediaDevices.getUserMedia(constraints);
+    }
+
+    async function startVideoShare() {
+      if (!isCameraSupported()) {
+        showHttpsPrompt();
+        return;
+      }
+      if (isBusyStarting || isSharing) return;
+      isBusyStarting = true;
+      updateShareUI();
+
+      try {
+        const stream = await acquireStream(videoSettings);
+        localStream = stream;
+        localPreview.srcObject = stream;
+        localPreview.play().catch(() => {});
+        bindVideoTrackEnded(stream);
+
+        isSharing = true;
+        isBusyStarting = false;
+        connectRtcSender(currentCamId);
+        updateShareUI();
+
+        // Jaga layar tetap menyala otomatis saat HTTPS aktif
+        if (!wakeLockObj && 'wakeLock' in navigator && window.isSecureContext) {
+          requestWakeLock(true);
+        }
+        showToast(`Video CH ${currentCamId} aktif (${videoSettings.res})`);
+      } catch (err) {
+        stopLocalTracks();
+        isSharing = false;
+        isBusyStarting = false;
+        updateShareUI();
+        const name = err && err.name ? err.name : '';
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+          showToast('Izin kamera ditolak. Izinkan di pengaturan browser.');
+        } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+          showToast('Kamera tidak ditemukan pada perangkat ini.');
+        } else {
+          showToast('Gagal membuka kamera: ' + (err.message || 'error'));
+        }
+      }
+    }
+
+    function stopVideoShare(notifyReceivers = true, showMsg = true) {
+      if (notifyReceivers && isSharing) {
+        postRtcSignal(currentCamId, 'receivers', 'stop', null);
+      }
+      isSharing = false;
+      isBusyStarting = false;
+      closeAllPeerConnections();
+      if (rtcEs) {
+        rtcEs.close();
+        rtcEs = null;
+      }
+      stopLocalTracks();
+      updateShareUI();
+      if (showMsg) showToast('Share video dihentikan');
+    }
+
+    async function restartVideoCapture(nextSettings) {
+      if (!isSharing) return;
+      isBusyStarting = true;
+      updateShareUI();
+
+      // Android sering mengunci kamera, jadi tutup track lama dulu
+      stopLocalTracks();
+
+      try {
+        const newStream = await acquireStream(nextSettings);
+        localStream = newStream;
+        localPreview.srcObject = newStream;
+        localPreview.play().catch(() => {});
+        bindVideoTrackEnded(newStream);
+
+        const newVideoTrack = newStream.getVideoTracks()[0] || null;
+        const newAudioTrack = newStream.getAudioTracks()[0] || null;
+
+        for (const [receiverId, entry] of Array.from(pcs.entries())) {
+          const pc = entry.pc;
+          const senders = pc.getSenders();
+          const vSender = senders.find((s) => s.track && s.track.kind === 'video') || null;
+          const aSender = senders.find((s) => s.track && s.track.kind === 'audio') || null;
+          let needRenegotiate = false;
+
+          if (vSender && newVideoTrack) {
+            await vSender.replaceTrack(newVideoTrack).catch(() => {
+              needRenegotiate = true;
+            });
+            applyBitrateHint(vSender);
+          } else {
+            needRenegotiate = true;
+          }
+
+          if (newAudioTrack && aSender) {
+            await aSender.replaceTrack(newAudioTrack).catch(() => {
+              needRenegotiate = true;
+            });
+          } else if (newAudioTrack && !aSender) {
+            pc.addTrack(newAudioTrack, newStream);
+            needRenegotiate = true;
+          } else if (!newAudioTrack && aSender) {
+            try { pc.removeTrack(aSender); } catch {}
+            needRenegotiate = true;
+          }
+
+          if (needRenegotiate) {
+            await createOfferForReceiver(receiverId);
+          }
+        }
+
+        isBusyStarting = false;
+        updateShareUI();
+        showToast(`Kamera diperbarui (${nextSettings.res})`);
+      } catch {
+        isBusyStarting = false;
+        stopVideoShare(true, false);
+        showToast('Gagal ganti pengaturan kamera, coba nyalakan lagi');
+      }
+    }
+
+    async function flipCameraQuick() {
+      if (!isSharing || isBusyStarting) return;
+      videoSettings.facing = videoSettings.facing === 'environment' ? 'user' : 'environment';
+      videoSettings.deviceId = '';
+      await restartVideoCapture(videoSettings);
+    }
+
+    async function populateDeviceList() {
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
+        deviceField.style.display = 'none';
+        return;
+      }
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cams = devices.filter((d) => d.kind === 'videoinput');
+        const hasLabels = cams.some((c) => Boolean(c.label));
+        if (cams.length <= 1 || !hasLabels) {
+          deviceField.style.display = 'none';
+          return;
+        }
+        deviceSelect.innerHTML = '<option value="">Otomatis sesuai posisi lensa</option>';
+        cams.forEach((cam, idx) => {
+          const opt = document.createElement('option');
+          opt.value = cam.deviceId;
+          opt.textContent = cam.label || `Kamera ${idx + 1}`;
+          deviceSelect.appendChild(opt);
+        });
+        deviceSelect.value = draftSettings.deviceId || '';
+        deviceField.style.display = 'flex';
+      } catch {
+        deviceField.style.display = 'none';
+      }
+    }
+
+    function syncVideoModalUI() {
+      Array.from(facingRow.children).forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.facing === draftSettings.facing);
+      });
+      Array.from(resRow.children).forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.res === draftSettings.res);
+      });
+      Array.from(fpsRow.children).forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.fps) === draftSettings.fps);
+      });
+      audioToggleBtn.classList.toggle('active', draftSettings.audio);
+      audioToggleBtn.textContent = draftSettings.audio ? 'Mikrofon: ON' : 'Mikrofon: OFF';
+      previewToggleBtn.classList.toggle('active', draftSettings.showPreview);
+      previewToggleBtn.textContent = draftSettings.showPreview ? 'Preview: ON' : 'Preview: OFF';
+      applyVideoBtn.textContent = isSharing ? 'Terapkan' : 'Simpan';
+    }
+
+    function openVideoModal() {
+      Object.assign(draftSettings, videoSettings);
+      syncVideoModalUI();
+      populateDeviceList();
+      videoModal.classList.add('open');
+    }
+
+    // ---- Tally & Cue Logic ----
+    function isCueForMe(cue) {
+      if (!cue || !cue.text) return false;
+      return cue.target === 'all' || String(cue.target) === String(currentCamId);
+    }
+
+    function isPingForMe(ping) {
+      if (!ping || !ping.id) return false;
+      return ping.target === 'all' || String(ping.target) === String(currentCamId);
+    }
+
+    function triggerPingAlert() {
+      document.body.classList.add('alert-awake');
+      pingFlash.classList.remove('active');
+      void pingFlash.offsetWidth;
+      pingFlash.classList.add('active');
+      doVibrate([180, 90, 180, 90, 260]);
+      playAlertSound('ping');
+      if (pingTimeout) clearTimeout(pingTimeout);
+      pingTimeout = setTimeout(() => {
+        pingFlash.classList.remove('active');
+        updateAlertAwake();
+      }, 2050);
+    }
+
+    function triggerCueAlert(cue) {
+      const isUrgent = cue.level === 'urgent';
+      doVibrate(isUrgent ? [200, 80, 200] : 110);
+      playAlertSound(isUrgent ? 'urgent' : 'cue');
+      updateAlertAwake();
+    }
+
+    function updateAlertAwake() {
+      const pingShowing = pingFlash.classList.contains('active');
+      const cueShowing = cueCard.classList.contains('show');
+      document.body.classList.toggle('alert-awake', pingShowing || cueShowing);
+    }
+
+    function getCamera(cameras, id) {
+      return cameras.find((c) => c.id === id) || null;
+    }
+
+    function updateCueDisplay() {
+      const cue = currentState.cue;
+      if (!isCueForMe(cue) || cue.id === dismissedCueId) {
+        cueCard.classList.remove('show', 'level-info', 'level-warn', 'level-urgent');
+        updateAlertAwake();
+        return;
+      }
+
+      const nowServer = Date.now() + serverOffsetMs;
+      const hasExpiry = Number(cue.expiresAt) > 0;
+      if (hasExpiry) {
+        const remainMs = cue.expiresAt - nowServer;
+        if (remainMs <= 0) {
+          cueCard.classList.remove('show', 'level-info', 'level-warn', 'level-urgent');
+          updateAlertAwake();
+          return;
+        }
+        const remSec = Math.ceil(remainMs / 1000);
+        cueTimerEl.style.display = 'inline-block';
+        cueTimerEl.textContent = `${remSec}d`;
+
+        const totalMs = Math.max(1000, cue.expiresAt - (Number(cue.sentAt) || (cue.expiresAt - remainMs)));
+        const pct = Math.max(0, Math.min(100, (remainMs / totalMs) * 100));
+        cueProgress.style.display = 'block';
+        cueProgressFill.style.width = `${pct}%`;
+      } else {
+        cueTimerEl.style.display = 'none';
+        cueProgress.style.display = 'none';
+      }
+
+      const lvl = ['info', 'warn', 'urgent'].includes(cue.level) ? cue.level : 'info';
+      const targetTag = cue.target === 'all' ? 'SEMUA KAMERA' : `KHUSUS CH ${currentCamId}`;
+      const prefix = lvl === 'urgent' ? 'URGENT' : lvl === 'warn' ? 'PERHATIAN' : 'CUE';
+
+      cueCard.classList.remove('level-info', 'level-warn', 'level-urgent');
+      cueCard.classList.add('show', `level-${lvl}`);
+      cueLevelLabel.textContent = `${prefix} • ${targetTag}`;
+      cueTextEl.textContent = cue.text;
+      updateAlertAwake();
+    }
+
+    function applyState(snapshot) {
+      if (typeof snapshot.serverTime === 'number') {
+        serverOffsetMs = snapshot.serverTime - Date.now();
+      }
+      currentState = snapshot;
+      const cameras = Array.isArray(snapshot.cameras) && snapshot.cameras.length > 0
+        ? snapshot.cameras
+        : DEFAULT_CAMS;
+
+      let cam = getCamera(cameras, currentCamId);
+      if (!cam) {
+        cam = cameras[0];
+        if (cam && cam.id !== currentCamId) {
+          switchCamera(cam.id, false);
+          return;
+        }
+      }
+
+      const nextPingId = snapshot.ping ? Number(snapshot.ping.id) || 0 : 0;
+      const nextCueId = snapshot.cue ? Number(snapshot.cue.id) || 0 : 0;
+      const nextTally = snapshot.pgmId === currentCamId
+        ? 'live'
+        : snapshot.prvId === currentCamId
+          ? 'prv'
+          : 'stby';
+
+      if (!hasInitialSnapshot) {
+        lastPingId = nextPingId;
+        lastCueId = nextCueId;
+        lastTally = nextTally;
+        hasInitialSnapshot = true;
+      } else {
+        if (nextPingId > lastPingId) {
+          lastPingId = nextPingId;
+          if (isPingForMe(snapshot.ping)) triggerPingAlert();
+        }
+        if (nextCueId > lastCueId) {
+          lastCueId = nextCueId;
+          if (isCueForMe(snapshot.cue)) triggerCueAlert(snapshot.cue);
+        }
+        if (nextTally === 'live' && lastTally !== 'live') {
+          doVibrate(140);
+          playAlertSound('live');
+        }
+        lastTally = nextTally;
+      }
+
+      document.body.dataset.tally = nextTally;
+      if (nextTally === 'live') {
+        statusWord.textContent = 'ON AIR';
+      } else if (nextTally === 'prv') {
+        statusWord.textContent = 'PREVIEW';
+      } else {
+        statusWord.textContent = 'STANDBY';
+      }
+
+      chPillLabel.textContent = `CH ${cam.id}`;
+      camNameEl.textContent = cam.name || `CAM ${cam.id}`;
+      camNoteEl.textContent = cam.note || 'Siaga';
+      document.title = `${cam.name} — Tally & Kamera`;
+
+      updateCueDisplay();
+      updateShareUI();
+      if (pickerModal.classList.contains('open')) {
+        renderPicker(cameras);
+      }
+    }
+function renderPicker(cameras) {
+      pickerGrid.innerHTML = '';
+      cameras.forEach((cam) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'picker-btn' + (cam.id === currentCamId ? ' current' : '');
+
+        const ch = document.createElement('span');
+        ch.className = 'picker-ch';
+        ch.textContent = `CH ${cam.id}`;
+
+        const nm = document.createElement('span');
+        nm.className = 'picker-name';
+        nm.textContent = cam.name;
+
+        const nt = document.createElement('span');
+        nt.className = 'picker-note';
+        nt.textContent = cam.note || 'Siaga';
+
+        btn.appendChild(ch);
+        btn.appendChild(nm);
+        btn.appendChild(nt);
+        btn.addEventListener('click', () => {
+          pickerModal.classList.remove('open');
+          if (cam.id !== currentCamId) {
+            switchCamera(cam.id, true);
+          }
+        });
+        pickerGrid.appendChild(btn);
+      });
+    }
+
+    function switchCamera(nextId, showNotice) {
+      const prevId = currentCamId;
+      if (isSharing) {
+        postRtcSignal(prevId, 'receivers', 'stop', null);
+        closeAllPeerConnections();
+      }
+      currentCamId = nextId;
+      dismissedCueId = 0;
+      hasInitialSnapshot = false;
+      try {
+        window.history.replaceState(null, '', `/cam?id=${encodeURIComponent(nextId)}`);
+      } catch {
+        // Abaikan bila replaceState dibatasi
+      }
+      connectSSE(currentCamId);
+      if (isSharing) {
+        connectRtcSender(currentCamId);
+      }
+      updateShareUI();
+      if (showNotice) {
+        showToast(`Berpindah ke CH ${nextId}`);
+      }
+    }
+
+    function connectSSE(camId) {
+      if (es) {
+        es.close();
+        es = null;
+      }
+      setConnection('offline', 'Menyambung...');
+      es = new EventSource(`/api/events?role=cam&camId=${encodeURIComponent(camId)}`);
+      es.onopen = () => setConnection('online', 'Terhubung');
+      es.onmessage = (event) => {
+        try {
+          applyState(JSON.parse(event.data));
+        } catch {
+          // Abaikan payload rusak
+        }
+      };
+      es.onerror = () => setConnection('offline', 'Menyambung...');
+    }
+
+    async function requestWakeLock(silent = false) {
+      if (!('wakeLock' in navigator) || !window.isSecureContext) {
+        if (!silent) showToast('HTTP lokal: buka versi HTTPS agar layar terkunci aktif');
+        return;
+      }
+      try {
+        if (wakeLockObj && !silent) {
+          await wakeLockObj.release();
+          wakeLockObj = null;
+          wakeBtn.classList.remove('active');
+          wakeBtn.textContent = 'Aktif';
+          showToast('Kunci layar aktif dimatikan');
+          return;
+        }
+        if (wakeLockObj) return;
+        wakeLockObj = await navigator.wakeLock.request('screen');
+        wakeBtn.classList.add('active');
+        wakeBtn.textContent = 'Aktif: ON';
+        wakeLockObj.addEventListener('release', () => {
+          wakeLockObj = null;
+          wakeBtn.classList.remove('active');
+          wakeBtn.textContent = 'Aktif';
+        });
+        if (!silent) showToast('Layar dijaga tetap menyala');
+      } catch {
+        if (!silent) showToast('Browser tidak mengizinkan kunci layar');
+      }
+    }
+
+    // Event bindings
+    stage.addEventListener('click', () => {
+      document.body.classList.toggle('clean-mode');
+    });
+
+    previewPip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      previewPip.classList.toggle('expanded');
+    });
+
+    pipFlipBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      flipCameraQuick();
+    });
+
+    shareBtn.addEventListener('click', () => {
+      if (isSharing) {
+        stopVideoShare(true, true);
+      } else {
+        startVideoShare();
+      }
+    });
+
+    videoSettingsBtn.addEventListener('click', openVideoModal);
+    closeVideoBtn.addEventListener('click', () => videoModal.classList.remove('open'));
+    cancelVideoBtn.addEventListener('click', () => videoModal.classList.remove('open'));
+    videoModal.addEventListener('click', (e) => {
+      if (e.target === videoModal) videoModal.classList.remove('open');
+    });
+
+    facingRow.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-facing]');
+      if (!btn) return;
+      draftSettings.facing = btn.dataset.facing;
+      draftSettings.deviceId = '';
+      if (deviceField.style.display !== 'none') deviceSelect.value = '';
+      syncVideoModalUI();
+    });
+
+    deviceSelect.addEventListener('change', () => {
+      draftSettings.deviceId = deviceSelect.value;
+    });
+
+    resRow.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-res]');
+      if (!btn) return;
+      draftSettings.res = btn.dataset.res;
+      syncVideoModalUI();
+    });
+
+    fpsRow.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-fps]');
+      if (!btn) return;
+      draftSettings.fps = Number(btn.dataset.fps);
+      syncVideoModalUI();
+    });
+
+    audioToggleBtn.addEventListener('click', () => {
+      draftSettings.audio = !draftSettings.audio;
+      syncVideoModalUI();
+    });
+
+    previewToggleBtn.addEventListener('click', () => {
+      draftSettings.showPreview = !draftSettings.showPreview;
+      syncVideoModalUI();
+    });
+
+    applyVideoBtn.addEventListener('click', async () => {
+      const needRestart = isSharing && (
+        draftSettings.facing !== videoSettings.facing ||
+        draftSettings.deviceId !== videoSettings.deviceId ||
+        draftSettings.res !== videoSettings.res ||
+        draftSettings.fps !== videoSettings.fps ||
+        draftSettings.audio !== videoSettings.audio
+      );
+      Object.assign(videoSettings, draftSettings);
+      videoModal.classList.remove('open');
+      updateShareUI();
+      if (needRestart) {
+        await restartVideoCapture(videoSettings);
+      } else {
+        showToast('Pengaturan video disimpan');
+      }
+    });  closeHttpsBtn.addEventListener('click', () => httpsModal.classList.remove('open'));
+    dismissHttpsBtn.addEventListener('click', () => httpsModal.classList.remove('open'));
+    httpsModal.addEventListener('click', (e) => {
+      if (e.target === httpsModal) httpsModal.classList.remove('open');
+    });
+
+    cueDismissBtn.addEventListener('click', () => {
+      if (currentState.cue && currentState.cue.id) {
+        dismissedCueId = currentState.cue.id;
+      }
+      updateCueDisplay();
+    });
+
+    switchCamBtn.addEventListener('click', () => {
+      renderPicker(currentState.cameras || DEFAULT_CAMS);
+      pickerModal.classList.add('open');
+    });
+
+    closePickerBtn.addEventListener('click', () => pickerModal.classList.remove('open'));
+    pickerModal.addEventListener('click', (e) => {
+      if (e.target === pickerModal) pickerModal.classList.remove('open');
+    });
+
+    fullscreenBtn.addEventListener('click', async () => {
+      const el = document.documentElement;
+      const requestFs = el.requestFullscreen || el.webkitRequestFullscreen;
+      const exitFs = document.exitFullscreen || document.webkitExitFullscreen;
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (!requestFs) {
+        showToast('Gunakan mode layar penuh / Tambah ke Layar Utama browser');
+        return;
+      }
+      try {
+        if (fsEl && exitFs) {
+          await exitFs.call(document);
+        } else {
+          await requestFs.call(el);
+        }
+      } catch {
+        showToast('Mode layar penuh tidak didukung di browser ini');
+      }
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      const active = Boolean(document.fullscreenElement);
+      fullscreenBtn.classList.toggle('active', active);
+      fullscreenBtn.textContent = active ? 'Keluar' : 'Full';
+    });
+
+    soundBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.classList.toggle('active', soundEnabled);
+      soundBtn.textContent = soundEnabled ? 'Suara: ON' : 'Suara: OFF';
+      if (soundEnabled) {
+        ensureAudioContext();
+        playAlertSound('confirm');
+        showToast('Notifikasi suara aktif');
+      }
+    });
+
+    vibrateBtn.addEventListener('click', () => {
+      if (typeof navigator.vibrate !== 'function') return;
+      vibrateEnabled = !vibrateEnabled;
+      vibrateBtn.classList.toggle('active', vibrateEnabled);
+      vibrateBtn.textContent = vibrateEnabled ? 'Getar: ON' : 'Getar: OFF';
+      if (vibrateEnabled) doVibrate(60);
+    });
+
+    dimBtn.addEventListener('click', () => {
+      dimEnabled = !dimEnabled;
+      document.body.classList.toggle('dim-mode', dimEnabled);
+      dimBtn.classList.toggle('active', dimEnabled);
+      dimBtn.textContent = dimEnabled ? 'Redup: ON' : 'Redup: OFF';
+    });
+
+    wakeBtn.addEventListener('click', () => requestWakeLock(false));
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && wakeLockObj === null && wakeBtn.classList.contains('active')) {
+        requestWakeLock(true);
+      }
+    });
+
+    window.addEventListener('pagehide', () => {
+      if (isSharing) {
+        sendStopBeacon(currentCamId);
+        closeAllPeerConnections();
+        stopLocalTracks();
+      }
+      if (rtcEs) rtcEs.close();
+      if (es) es.close();
+    });
+
+    setInterval(() => {
+      if (currentState.cue && currentState.cue.text && Number(currentState.cue.expiresAt) > 0) {
+        updateCueDisplay();
+      }
+    }, 250);
+
+    updateShareUI();
+    connectSSE(currentCamId);
+  </script>
+</body>
+</html>
