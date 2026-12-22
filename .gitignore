@@ -3,3 +3,5 @@ certs/
 *.bak*
 .DS_Store
 node_modules/
+cameras.json
+cameras.json.tmp

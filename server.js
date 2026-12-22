@@ -12,6 +12,7 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const CERT_DIR = path.join(__dirname, 'certs');
 const KEY_PATH = process.env.TLS_KEY || path.join(CERT_DIR, 'key.pem');
 const CERT_PATH = process.env.TLS_CERT || path.join(CERT_DIR, 'cert.pem');
+const CAMERAS_FILE = process.env.CAMERAS_FILE || path.join(__dirname, 'cameras.json');
 const MAX_BODY_BYTES = 16 * 1024;
 const RTC_MAX_BODY_BYTES = 128 * 1024;
 const HEARTBEAT_MS = 15000;
@@ -44,15 +45,84 @@ const RTC_SIGNAL_TYPES = new Set([
   'stop',
 ]);
 
+const DEFAULT_CAMERAS = [
+  { id: 1, name: 'CAM 1', note: 'Wide / Utama' },
+  { id: 2, name: 'CAM 2', note: 'Medium' },
+  { id: 3, name: 'CAM 3', note: 'Close-Up' },
+  { id: 4, name: 'CAM 4', note: 'Angle Bebas' },
+];
+
+function cloneDefaultCameras() {
+  return DEFAULT_CAMERAS.map((cam) => ({ ...cam }));
+}
+
+function loadCameras() {
+  const defaults = cloneDefaultCameras();
+  if (!fs.existsSync(CAMERAS_FILE)) {
+    return defaults;
+  }
+  try {
+    const raw = fs.readFileSync(CAMERAS_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed)
+      ? parsed
+      : (parsed && Array.isArray(parsed.cameras) ? parsed.cameras : null);
+    if (!list) {
+      console.warn('[WARN] Format cameras.json tidak valid, memakai default.');
+      return defaults;
+    }
+    const byId = new Map();
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const id = Number(item.id);
+      if (!Number.isInteger(id)) continue;
+      byId.set(id, item);
+    }
+    return defaults.map((def) => {
+      const saved = byId.get(def.id);
+      if (!saved) return def;
+      const name = typeof saved.name === 'string' && saved.name.trim()
+        ? saved.name.trim().slice(0, 24)
+        : def.name;
+      const note = typeof saved.note === 'string'
+        ? saved.note.trim().slice(0, 40)
+        : def.note;
+      return { id: def.id, name, note };
+    });
+  } catch (err) {
+    console.warn('[WARN] Gagal membaca ' + path.basename(CAMERAS_FILE) + ': ' + err.message);
+    return defaults;
+  }
+}
+
+function saveCameras() {
+  const data = state.cameras.map((cam) => ({
+    id: cam.id,
+    name: cam.name,
+    note: cam.note,
+  }));
+  const payload = JSON.stringify({ updatedAt: Date.now(), cameras: data }, null, 2) + '\n';
+  const tmpFile = CAMERAS_FILE + '.tmp';
+  try {
+    fs.mkdirSync(path.dirname(CAMERAS_FILE), { recursive: true });
+    fs.writeFileSync(tmpFile, payload, 'utf8');
+    fs.renameSync(tmpFile, CAMERAS_FILE);
+    return true;
+  } catch (err) {
+    console.error('[WARN] Gagal menyimpan ' + path.basename(CAMERAS_FILE) + ': ' + err.message);
+    try {
+      if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+    } catch {
+      // Abaikan
+    }
+    return false;
+  }
+}
+
 const state = {
   version: 1,
   updatedAt: Date.now(),
-  cameras: [
-    { id: 1, name: 'CAM 1', note: 'Wide / Utama' },
-    { id: 2, name: 'CAM 2', note: 'Medium' },
-    { id: 3, name: 'CAM 3', note: 'Close-Up' },
-    { id: 4, name: 'CAM 4', note: 'Angle Bebas' },
-  ],
+  cameras: loadCameras(),
   pgmId: null,
   prvId: 1,
   cue: {
@@ -809,8 +879,9 @@ async function handleApi(req, res, cleanPath, searchParams, isHttps) {
     if (typeof body.note === 'string') {
       cam.note = body.note.trim().slice(0, 40);
     }
+    const saved = saveCameras();
     commitState();
-    sendJson(res, 200, { ok: true, state: getSnapshot() });
+    sendJson(res, 200, { ok: true, saved, state: getSnapshot() });
     return;
   }
 
@@ -963,6 +1034,7 @@ httpServer.listen(PORT, HOST, () => {
   }
   console.log(' API Health         : /api/health');
   console.log(' API RTC Status     : /api/rtc/status');
+  console.log(' Data Kamera        : ' + CAMERAS_FILE);
   console.log('------------------------------------');
 });
 
