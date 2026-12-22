@@ -223,6 +223,9 @@
     .unmute-btn.show {
       display: inline-block;
     }
+    video#remote-video {
+      transform-origin: center center;
+    }
   </style>
 </head>
 <body>
@@ -273,6 +276,76 @@
       if (hideWait) document.body.classList.add('hide-wait');
       if (transparentBg) document.body.classList.add('transparent');
       if (showHud) document.body.classList.add('show-hud');
+
+      var rawRotParam = params.get('rot');
+      var forcedRot = (rawRotParam === '0' || rawRotParam === '90' || rawRotParam === '180' || rawRotParam === '270')
+        ? Number(rawRotParam)
+        : null;
+      var serverRot = 'auto';
+      var rotEs = null;
+
+      function normRot(v) {
+        if (v === 'auto' || v === null || v === undefined || v === '') return 'auto';
+        var n = Number(v);
+        return (n === 0 || n === 90 || n === 180 || n === 270) ? n : 'auto';
+      }
+
+      function applyObsTransform() {
+        var activeRot = forcedRot !== null ? forcedRot : normRot(serverRot);
+        var deg = activeRot === 'auto' ? 0 : activeRot;
+        var vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+        var vh = window.innerHeight || document.documentElement.clientHeight || 720;
+
+        videoEl.style.transformOrigin = 'center center';
+        if (deg === 90 || deg === 270) {
+          videoEl.style.top = '50%';
+          videoEl.style.left = '50%';
+          videoEl.style.right = 'auto';
+          videoEl.style.bottom = 'auto';
+          videoEl.style.width = vh + 'px';
+          videoEl.style.height = vw + 'px';
+          videoEl.style.transform = 'translate(-50%, -50%)' + (isMirror ? ' scaleX(-1)' : '') + ' rotate(' + deg + 'deg)';
+        } else {
+          videoEl.style.top = '0';
+          videoEl.style.left = '0';
+          videoEl.style.right = '0';
+          videoEl.style.bottom = '0';
+          videoEl.style.width = '100%';
+          videoEl.style.height = '100%';
+          var parts = [];
+          if (isMirror) parts.push('scaleX(-1)');
+          if (deg === 180) parts.push('rotate(180deg)');
+          videoEl.style.transform = parts.join(' ');
+        }
+      }
+
+      function syncObsRotFromState(snap) {
+        if (!snap || !Array.isArray(snap.cameras)) return;
+        for (var i = 0; i < snap.cameras.length; i++) {
+          if (Number(snap.cameras[i].id) === camId) {
+            serverRot = normRot(snap.cameras[i].rotation);
+            applyObsTransform();
+            return;
+          }
+        }
+      }
+
+      function startRotSync() {
+        if (forcedRot !== null) {
+          applyObsTransform();
+          return;
+        }
+        fetch('/api/state', { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (snap) { syncObsRotFromState(snap); })
+          .catch(function () {});
+        if (typeof EventSource !== 'undefined') {
+          rotEs = new EventSource('/api/events?role=obs-rot&camId=' + encodeURIComponent(camId));
+          rotEs.onmessage = function (ev) {
+            try { syncObsRotFromState(JSON.parse(ev.data)); } catch (e) {}
+          };
+        }
+      }
 
       var videoEl = document.getElementById('remote-video');
       var waitBadge = document.getElementById('wait-badge');
@@ -769,7 +842,15 @@
         };
       }
 
+      window.addEventListener('resize', applyObsTransform);
+      applyObsTransform();
+startRotSync();
+
       window.addEventListener('pagehide', function () {
+        if (rotEs) {
+          try { rotEs.close(); } catch (e) {}
+          rotEs = null;
+        }
         clearOfferRetry();
         closePc(true);
         if (rtcEs) {

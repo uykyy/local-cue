@@ -868,6 +868,173 @@
         display: none;
       }
     }
+    .preview-pip video {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: center center;
+    }
+
+    .preview-pip.size-half {
+      top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+      left: 12px;
+      right: 12px;
+      bottom: auto;
+      width: auto;
+      height: 50vh;
+      height: 50dvh;
+      aspect-ratio: auto;
+      border-radius: 14px;
+    }
+
+    .preview-pip.size-full {
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      aspect-ratio: auto;
+      border-radius: 0;
+      border-width: 6px;
+      z-index: 9;
+    }
+
+    body[data-tally="live"] .preview-pip.size-full {
+      border-color: #ef4444;
+    }
+
+    body[data-tally="prv"] .preview-pip.size-full {
+      border-color: #10b981;
+    }
+
+    .preview-pip.size-half video,
+    .preview-pip.size-full video,
+    .preview-pip.is-rotated video {
+      object-fit: contain;
+    }
+
+    .preview-pip .pip-badge {
+      top: 6px;
+      left: 6px;
+      right: auto;
+      bottom: auto;
+      z-index: 2;
+    }
+
+    .preview-pip .pip-flip-btn {
+      bottom: 6px;
+      right: 6px;
+      top: auto;
+      left: auto;
+      z-index: 2;
+    }
+
+    .pip-size-btn,
+    .pip-rot-btn {
+      position: absolute;
+      z-index: 2;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(2, 6, 23, 0.72);
+      color: #f8fafc;
+      border-radius: 999px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .pip-size-btn {
+      top: 6px;
+      right: 6px;
+      padding: 4px 7px;
+      font-size: 10px;
+    }
+
+    .pip-rot-btn {
+      display: none;
+      bottom: 8px;
+      left: 8px;
+      padding: 7px 11px;
+      font-size: 11px;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .preview-pip.size-half .pip-rot-btn,
+    .preview-pip.size-full .pip-rot-btn {
+      display: inline-flex;
+    }
+
+    .preview-pip.size-half .pip-size-btn,
+    .preview-pip.size-full .pip-size-btn {
+      padding: 7px 11px;
+      font-size: 12px;
+    }
+
+    .preview-pip.size-full .pip-badge {
+      top: calc(max(12px, env(safe-area-inset-top)) + 56px);
+      left: max(14px, env(safe-area-inset-left));
+    }
+
+    .preview-pip.size-full .pip-size-btn {
+      top: calc(max(12px, env(safe-area-inset-top)) + 56px);
+      right: max(14px, env(safe-area-inset-right));
+    }
+
+    .preview-pip.size-full .pip-rot-btn {
+      bottom: max(18px, env(safe-area-inset-bottom));
+      left: max(14px, env(safe-area-inset-left));
+      padding: 9px 13px;
+      font-size: 12px;
+    }
+
+    .preview-pip.size-full .pip-flip-btn {
+      bottom: max(18px, env(safe-area-inset-bottom));
+      right: max(14px, env(safe-area-inset-right));
+      width: 38px;
+      height: 38px;
+    }
+
+    .rot-seg-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .rot-seg-row .seg-btn {
+      flex: 1 1 52px;
+      min-width: 0;
+      padding: 8px 6px;
+    }
+
+    @media (orientation: landscape) and (max-height: 460px) {
+      .preview-pip.size-half {
+        top: calc(max(10px, env(safe-area-inset-top)) + 44px);
+        left: 12vw;
+        right: 12vw;
+        width: auto;
+        height: 58vh;
+        height: 58dvh;
+      }
+      .preview-pip.size-full {
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+      }
+      .preview-pip.size-full .pip-badge {
+        top: calc(max(10px, env(safe-area-inset-top)) + 46px);
+      }
+      .preview-pip.size-full .pip-size-btn {
+        top: calc(max(10px, env(safe-area-inset-top)) + 46px);
+      }
+    }
   </style>
 </head>
 <body data-tally="stby">
@@ -908,9 +1075,11 @@
   </header>
 
   <!-- Mini Preview PiP for Video Share -->
-  <div class="preview-pip" id="preview-pip" title="Ketuk untuk perbesar atau perkecil preview">
+  <div class="preview-pip" id="preview-pip" title="Ketuk untuk ganti ukuran preview (Kecil / 50% / Full)">
     <video id="local-preview" autoplay muted playsinline></video>
     <span class="pip-badge" id="pip-res-badge">720p</span>
+    <button type="button" class="pip-size-btn" id="pip-size-btn" aria-label="Ubah ukuran preview" title="Ganti ukuran: Kecil / 50% / Full">50%</button>
+    <button type="button" class="pip-rot-btn" id="pip-rot-btn" aria-label="Putar orientasi kamera" title="Ganti orientasi manual">Auto</button>
     <button type="button" class="pip-flip-btn" id="pip-flip-btn" aria-label="Ganti lensa depan atau belakang" title="Balik kamera">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path>
@@ -1006,6 +1175,17 @@
       </div>
 
       <div class="field-group">
+        <span class="field-label">Orientasi Manual (Langsung)</span>
+        <div class="seg-row rot-seg-row" id="rot-row">
+          <button type="button" class="seg-btn active" data-rot="auto">Auto</button>
+          <button type="button" class="seg-btn" data-rot="0">0°</button>
+          <button type="button" class="seg-btn" data-rot="90">90°</button>
+          <button type="button" class="seg-btn" data-rot="180">180°</button>
+          <button type="button" class="seg-btn" data-rot="270">270°</button>
+        </div>
+      </div>
+
+      <div class="field-group">
         <span class="field-label">Opsi Tambahan</span>
         <div class="seg-row">
           <button type="button" class="seg-btn" id="audio-toggle-btn">Mikrofon: OFF</button>
@@ -1071,9 +1251,38 @@
     }
 
     let currentCamId = parseInitialCamId();
+    const PREVIEW_SIZES = ['pip', 'half', 'full'];
+    const ROT_ORDER = ['auto', 0, 90, 180, 270];
+    let previewSizeMode = 'pip';
+
+    function getPgmIds(snap) {
+      if (snap && Array.isArray(snap.pgmIds)) {
+        return snap.pgmIds.map((v) => Number(v)).filter((n) => Number.isInteger(n));
+      }
+      if (snap && snap.pgmId !== null && snap.pgmId !== undefined) {
+        const n = Number(snap.pgmId);
+        return Number.isInteger(n) ? [n] : [];
+      }
+      return [];
+    }
+
+    function normalizeRotVal(val) {
+      if (val === 'auto' || val === null || val === undefined || val === '') return 'auto';
+      const n = Number(val);
+      return (n === 0 || n === 90 || n === 180 || n === 270) ? n : 'auto';
+    }
+
+    function getCamRotation(camId, snap) {
+      const src = snap || currentState;
+      const list = (src && Array.isArray(src.cameras)) ? src.cameras : [];
+      const cam = list.find((c) => Number(c.id) === Number(camId));
+      return normalizeRotVal(cam ? cam.rotation : 'auto');
+    }
+
     let currentState = {
       cameras: DEFAULT_CAMS,
       pgmId: null,
+      pgmIds: [],
       prvId: 1,
       httpsEnabled: false,
       httpsPort: 8443,
@@ -1126,6 +1335,112 @@
     const localPreview = document.getElementById('local-preview');
     const pipResBadge = document.getElementById('pip-res-badge');
     const pipFlipBtn = document.getElementById('pip-flip-btn');
+    const pipSizeBtn = document.getElementById('pip-size-btn');
+    const pipRotBtn = document.getElementById('pip-rot-btn');
+    const rotRow = document.getElementById('rot-row');
+
+    function updatePipBadge(snap) {
+      const rot = getCamRotation(currentCamId, snap);
+      const rotLabel = rot === 'auto' ? '' : ` • ${rot}°`;
+      pipResBadge.textContent = `${videoSettings.res}${rotLabel}`;
+    }
+
+    function applyPreviewTransform(snap) {
+      if (!previewPip || !localPreview) return;
+      const rot = getCamRotation(currentCamId, snap);
+      const deg = rot === 'auto' ? 0 : rot;
+      const mirror = Boolean(!videoSettings.deviceId && videoSettings.facing === 'user');
+      previewPip.classList.toggle('is-rotated', deg === 90 || deg === 270);
+
+      const boxW = previewPip.clientWidth;
+      const boxH = previewPip.clientHeight;
+      localPreview.style.transformOrigin = 'center center';
+      if ((deg === 90 || deg === 270) && boxW > 0 && boxH > 0) {
+        localPreview.style.top = '50%';
+        localPreview.style.left = '50%';
+        localPreview.style.right = 'auto';
+        localPreview.style.bottom = 'auto';
+        localPreview.style.width = boxH + 'px';
+        localPreview.style.height = boxW + 'px';
+        localPreview.style.transform = `translate(-50%, -50%)${mirror ? ' scaleX(-1)' : ''} rotate(${deg}deg)`;
+      } else {
+        localPreview.style.top = '0';
+        localPreview.style.left = '0';
+        localPreview.style.right = '0';
+        localPreview.style.bottom = '0';
+        localPreview.style.width = '100%';
+        localPreview.style.height = '100%';
+        const parts = [];
+        if (mirror) parts.push('scaleX(-1)');
+        if (deg === 180) parts.push('rotate(180deg)');
+        localPreview.style.transform = parts.join(' ');
+      }
+    }
+
+    function syncRotUI(snap) {
+      const rot = getCamRotation(currentCamId, snap);
+      const rotStr = String(rot);
+      if (pipRotBtn) {
+        pipRotBtn.textContent = rot === 'auto' ? 'Auto' : `${rot}°`;
+      }
+      if (rotRow) {
+        Array.from(rotRow.querySelectorAll('[data-rot]')).forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.rot === rotStr);
+        });
+      }
+      updatePipBadge(snap);
+    }
+
+    function setPreviewSize(mode) {
+      previewSizeMode = PREVIEW_SIZES.includes(mode) ? mode : 'pip';
+      previewPip.classList.remove('expanded', 'size-half', 'size-full');
+      if (previewSizeMode === 'half') previewPip.classList.add('size-half');
+      if (previewSizeMode === 'full') previewPip.classList.add('size-full');
+      if (pipSizeBtn) {
+        pipSizeBtn.textContent = previewSizeMode === 'pip'
+          ? '50%'
+          : previewSizeMode === 'half'
+            ? 'Full'
+            : 'Kecil';
+      }
+      applyPreviewTransform(currentState);
+      requestAnimationFrame(() => applyPreviewTransform(currentState));
+      setTimeout(() => applyPreviewTransform(currentState), 230);
+    }
+
+    function cyclePreviewSize() {
+      const idx = PREVIEW_SIZES.indexOf(previewSizeMode);
+      setPreviewSize(PREVIEW_SIZES[(idx + 1) % PREVIEW_SIZES.length]);
+    }
+
+    async function persistCamRotation(val) {
+      const rotation = val === 'auto' ? 'auto' : Number(val);
+      try {
+        const res = await fetch('/api/camera/rotation', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: currentCamId, rotation }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data || !data.ok) {
+          throw new Error((data && data.error) || 'Gagal menyimpan orientasi');
+        }
+        if (data.state && typeof applyState === 'function') {
+          applyState(data.state);
+        } else {
+          const cam = (currentState.cameras || []).find((c) => Number(c.id) === currentCamId);
+          if (cam) cam.rotation = rotation;
+          syncRotUI(currentState);
+          applyPreviewTransform(currentState);
+        }
+        if (typeof showToast === 'function') {
+          showToast('Orientasi: ' + (rotation === 'auto' ? 'Auto' : rotation + '°'));
+        }
+      } catch (err) {
+        syncRotUI(currentState);
+        if (typeof showToast === 'function') showToast(err.message || 'Gagal ubah orientasi');
+      }
+    }
     const stage = document.getElementById('stage');
     const statusWord = document.getElementById('status-word');
     const camNameEl = document.getElementById('cam-name');
@@ -1295,12 +1610,15 @@ if (!vibrateEnabled) {
         obsPillText.textContent = `OBS: ${viewers}`;
         previewPip.classList.toggle('show', Boolean(videoSettings.showPreview && localStream));
         localPreview.classList.toggle('mirror', !videoSettings.deviceId && videoSettings.facing === 'user');
-        pipResBadge.textContent = videoSettings.res;
+        syncRotUI(currentState);
+        setPreviewSize(previewSizeMode);
       } else {
         shareBtn.classList.remove('streaming');
         shareBtn.textContent = isBusyStarting ? 'Membuka...' : 'Share: OFF';
         obsPill.classList.remove('show', 'has-viewer');
-        previewPip.classList.remove('show', 'expanded');
+        previewPip.classList.remove('show', 'expanded', 'size-half', 'size-full', 'is-rotated');
+        previewSizeMode = 'pip';
+        if (pipSizeBtn) pipSizeBtn.textContent = '50%';
       }
       shareBtn.disabled = isBusyStarting;
     }
@@ -1722,6 +2040,7 @@ function connectRtcSender(camId) {
       audioToggleBtn.textContent = draftSettings.audio ? 'Mikrofon: ON' : 'Mikrofon: OFF';
       previewToggleBtn.classList.toggle('active', draftSettings.showPreview);
       previewToggleBtn.textContent = draftSettings.showPreview ? 'Preview: ON' : 'Preview: OFF';
+      syncRotUI(currentState);
       applyVideoBtn.textContent = isSharing ? 'Terapkan' : 'Simpan';
     }
 
@@ -1835,11 +2154,13 @@ function connectRtcSender(camId) {
 
       const nextPingId = snapshot.ping ? Number(snapshot.ping.id) || 0 : 0;
       const nextCueId = snapshot.cue ? Number(snapshot.cue.id) || 0 : 0;
-      const nextTally = snapshot.pgmId === currentCamId
+      const nextTally = getPgmIds(snapshot).includes(currentCamId)
         ? 'live'
         : snapshot.prvId === currentCamId
           ? 'prv'
           : 'stby';
+      syncRotUI(snapshot);
+      applyPreviewTransform(snapshot);
 
       if (!hasInitialSnapshot) {
         lastPingId = nextPingId;
@@ -1992,8 +2313,37 @@ function renderPicker(cameras) {
 
     previewPip.addEventListener('click', (e) => {
       e.stopPropagation();
-      previewPip.classList.toggle('expanded');
+      cyclePreviewSize();
     });
+
+    if (pipSizeBtn) {
+      pipSizeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        cyclePreviewSize();
+      });
+    }
+
+    if (pipRotBtn) {
+      pipRotBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const cur = getCamRotation(currentCamId, currentState);
+        const idx = ROT_ORDER.indexOf(cur);
+        persistCamRotation(ROT_ORDER[(idx + 1) % ROT_ORDER.length]);
+      });
+    }
+
+    if (rotRow) {
+      rotRow.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-rot]');
+        if (!btn) return;
+        persistCamRotation(btn.dataset.rot);
+      });
+    }
+
+    window.addEventListener('resize', () => applyPreviewTransform(currentState));
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => applyPreviewTransform(currentState)).observe(previewPip);
+    }
 
     pipFlipBtn.addEventListener('click', (e) => {
       e.stopPropagation();

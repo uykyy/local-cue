@@ -957,6 +957,103 @@
       border-color: var(--live-border);
       color: var(--live-text);
     }
+    .multi-pgm-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 12px 0 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .multi-pgm-info {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+    .multi-pgm-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: #64748b;
+    }
+    .multi-pgm-bar.has-active .multi-pgm-dot {
+      background: #ef4444;
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.8);
+    }
+    .multi-pgm-btns {
+      display: flex;
+      gap: 8px;
+    }
+    .btn-mini {
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(30, 41, 59, 0.9);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-mini:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn-mini-all:not(:disabled):hover {
+      border-color: rgba(239, 68, 68, 0.7);
+      background: rgba(185, 28, 28, 0.35);
+    }
+    .btn-mini-clear:not(:disabled):hover {
+      border-color: rgba(148, 163, 184, 0.55);
+      background: rgba(51, 65, 85, 0.95);
+    }
+    .btn-pgm-check {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .btn-pgm-check input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      accent-color: #ef4444;
+      cursor: pointer;
+    }
+    .cam-rot-row {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .cam-rot-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .cam-rot-select {
+      padding: 5px 8px;
+      border-radius: 7px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.92);
+      color: #f1f5f9;
+      font-size: 12px;
+      max-width: 165px;
+    }
   </style>
 </head>
 <body>
@@ -1020,6 +1117,16 @@
           <button type="button" class="btn-blackout" id="blackout-btn">BLACKOUT</button>
         </div>
 
+        <div class="multi-pgm-bar" id="multi-pgm-bar">
+          <div class="multi-pgm-info">
+            <span class="multi-pgm-dot"></span>
+            <span id="pgm-count-label">Aktif (PGM): 0 / 4</span>
+          </div>
+          <div class="multi-pgm-btns">
+            <button type="button" class="btn-mini btn-mini-all" id="pgm-all-btn">Aktif Semua</button>
+            <button type="button" class="btn-mini btn-mini-clear" id="pgm-none-btn">Kosongkan</button>
+          </div>
+        </div>
         <div class="cam-grid" id="cam-grid"></div>
       </section>
 
@@ -1128,9 +1235,21 @@
       { id: 4, name: 'CAM 4', note: 'Angle Bebas' },
     ];
 
+    function getPgmIds(snap) {
+      if (snap && Array.isArray(snap.pgmIds)) {
+        return snap.pgmIds.map((v) => Number(v)).filter((n) => Number.isInteger(n));
+      }
+      if (snap && snap.pgmId !== null && snap.pgmId !== undefined) {
+        const n = Number(snap.pgmId);
+        return Number.isInteger(n) ? [n] : [];
+      }
+      return [];
+    }
+
     let currentState = {
       cameras: DEFAULT_CAMS,
       pgmId: null,
+      pgmIds: [],
       prvId: 1,
       cue: { id: 0, text: '', target: 'all', level: 'info', sentAt: 0, expiresAt: 0 },
       onlineCams: {},
@@ -1312,16 +1431,27 @@
         postApi('/api/prv', { id: cam.id });
       });
 
-      const pgmBtn = document.createElement('button');
-      pgmBtn.type = 'button';
-      pgmBtn.className = 'btn-cam btn-pgm';
+      const pgmBtn = document.createElement('label');
+      pgmBtn.className = 'btn-cam btn-pgm btn-pgm-check';
       pgmBtn.dataset.role = 'pgm-btn';
-      pgmBtn.textContent = 'PGM';
-      pgmBtn.addEventListener('click', () => {
-        if (currentState.pgmId !== cam.id) {
-          postApi('/api/pgm', { id: cam.id, swap: true });
+      pgmBtn.title = 'Centang untuk mengaktifkan kamera ini (bisa lebih dari satu)';
+
+      const pgmCheck = document.createElement('input');
+      pgmCheck.type = 'checkbox';
+      pgmCheck.dataset.role = 'pgm-check';
+      pgmCheck.setAttribute('aria-label', `Aktifkan ${cam.name}`);
+      pgmCheck.addEventListener('change', async () => {
+        const res = await postApi('/api/pgm', { id: cam.id, active: pgmCheck.checked });
+        if (!res) {
+          pgmCheck.checked = getPgmIds(currentState).includes(cam.id);
         }
       });
+
+      const pgmText = document.createElement('span');
+      pgmText.textContent = 'PGM';
+
+      pgmBtn.appendChild(pgmCheck);
+      pgmBtn.appendChild(pgmText);
 
       const pingBtn = document.createElement('button');
       pingBtn.type = 'button';
@@ -1452,12 +1582,40 @@
       clientsSummary.textContent = `${activeCamScreens} kamera online • ${snapshot.directors || 0} sutradara • ${snapshot.multiviews || 0} multiview`;
 
       // PGM / PRV monitor bars
-      const pgmCam = findCam(snapshot.pgmId);
+      const pgmIds = getPgmIds(snapshot);
+      const pgmCams = pgmIds.map((id) => findCam(id)).filter(Boolean);
       const prvCam = findCam(snapshot.prvId);
 
-      pgmMonitor.classList.toggle('pgm-active', Boolean(pgmCam));
-      pgmName.textContent = pgmCam ? pgmCam.name : 'OFF AIR';
-      pgmNote.textContent = pgmCam ? (pgmCam.note || `Channel ${pgmCam.id}`) : 'Tidak ada kamera live';
+      pgmMonitor.classList.toggle('pgm-active', pgmCams.length > 0);
+      if (pgmCams.length === 0) {
+        pgmName.textContent = 'OFF AIR';
+        pgmNote.textContent = 'Tidak ada kamera live';
+      } else if (pgmCams.length === 1) {
+        pgmName.textContent = pgmCams[0].name;
+        pgmNote.textContent = pgmCams[0].note || `Channel ${pgmCams[0].id}`;
+      } else if (pgmCams.length === 2) {
+        pgmName.textContent = pgmCams.map((c) => c.name).join(' + ');
+        pgmNote.textContent = '2 kamera aktif bersama';
+      } else if (pgmCams.length >= cameras.length) {
+        pgmName.textContent = `SEMUA (${pgmCams.length})`;
+        pgmNote.textContent = pgmCams.map((c) => c.name).join(', ');
+      } else {
+        pgmName.textContent = `${pgmCams.length} KAMERA LIVE`;
+        pgmNote.textContent = pgmCams.map((c) => c.name).join(', ');
+      }
+
+      const multiBar = document.getElementById('multi-pgm-bar');
+      const pgmCountLabel = document.getElementById('pgm-count-label');
+      const pgmAllBtn = document.getElementById('pgm-all-btn');
+      const pgmNoneBtn = document.getElementById('pgm-none-btn');
+      if (multiBar) multiBar.classList.toggle('has-active', pgmCams.length > 0);
+      if (pgmCountLabel) {
+        pgmCountLabel.textContent = pgmCams.length >= cameras.length && cameras.length > 0
+          ? `Aktif (PGM): Semua (${pgmCams.length}/${cameras.length})`
+          : `Aktif (PGM): ${pgmCams.length} / ${cameras.length}`;
+      }
+      if (pgmAllBtn) pgmAllBtn.disabled = cameras.length === 0 || pgmCams.length >= cameras.length;
+      if (pgmNoneBtn) pgmNoneBtn.disabled = pgmCams.length === 0;
 
       prvMonitor.classList.toggle('prv-active', Boolean(prvCam));
       prvName.textContent = prvCam ? prvCam.name : 'KOSONG';
@@ -1470,7 +1628,7 @@
         const card = camGrid.querySelector(`[data-cam-id="${cam.id}"]`);
         if (!card) return;
 
-        const isLive = snapshot.pgmId === cam.id;
+        const isLive = pgmIds.includes(cam.id);
         const isPrv = snapshot.prvId === cam.id;
         card.classList.toggle('is-live', isLive);
         card.classList.toggle('is-prv', !isLive && isPrv);
@@ -1496,6 +1654,55 @@ const badge = card.querySelector('[data-role="badge"]');
 
         card.querySelector('[data-role="prv-btn"]').classList.toggle('active', isPrv);
         card.querySelector('[data-role="pgm-btn"]').classList.toggle('active', isLive);
+        const pgmCheckEl = card.querySelector('[data-role="pgm-check"]');
+        if (pgmCheckEl) pgmCheckEl.checked = isLive;
+
+        let rotSelect = card.querySelector('[data-role="rot-select"]');
+        if (!rotSelect) {
+          const rotRow = document.createElement('div');
+          rotRow.className = 'cam-rot-row';
+          const rotLabel = document.createElement('span');
+          rotLabel.className = 'cam-rot-label';
+          rotLabel.textContent = 'Orientasi';
+          rotSelect = document.createElement('select');
+          rotSelect.className = 'cam-rot-select';
+          rotSelect.dataset.role = 'rot-select';
+          rotSelect.setAttribute('aria-label', `Orientasi ${cam.name}`);
+          [
+            ['auto', 'Auto'],
+            ['0', '0° Portrait'],
+            ['90', '90° Landscape'],
+            ['180', '180° Terbalik'],
+            ['270', '270° Landscape'],
+          ].forEach(([val, text]) => {
+            const opt = document.createElement('option');
+            opt.value = val;
+            opt.textContent = text;
+            rotSelect.appendChild(opt);
+          });
+          rotSelect.addEventListener('change', async () => {
+            const val = rotSelect.value === 'auto' ? 'auto' : Number(rotSelect.value);
+            const res = await postApi('/api/camera/rotation', { id: cam.id, rotation: val });
+            if (!res) {
+              const latest = findCam(cam.id);
+              rotSelect.value = latest && latest.rotation !== undefined && latest.rotation !== null && latest.rotation !== ''
+                ? String(latest.rotation)
+                : 'auto';
+            } else {
+              const label = val === 'auto' ? 'Auto' : `${val}°`;
+              showToast(`Orientasi ${findCam(cam.id)?.name || 'kamera'}: ${label}`);
+            }
+          });
+          rotRow.appendChild(rotLabel);
+          rotRow.appendChild(rotSelect);
+          card.appendChild(rotRow);
+        }
+        const rotVal = cam.rotation !== undefined && cam.rotation !== null && cam.rotation !== ''
+          ? String(cam.rotation)
+          : 'auto';
+        if (document.activeElement !== rotSelect && rotSelect.value !== rotVal) {
+          rotSelect.value = rotVal;
+        }
       });
 
       updateCueBanner();
@@ -1528,6 +1735,22 @@ const badge = card.querySelector('[data-role="badge"]');
       const res = await postApi('/api/blackout', { clearPrv: false });
       if (res) showToast('PGM dimatikan (Blackout)');
     });
+
+    const pgmAllBtnEl = document.getElementById('pgm-all-btn');
+    if (pgmAllBtnEl) {
+      pgmAllBtnEl.addEventListener('click', async () => {
+        const res = await postApi('/api/pgm', { all: true });
+        if (res) showToast('Semua kamera diaktifkan (PGM)');
+      });
+    }
+
+    const pgmNoneBtnEl = document.getElementById('pgm-none-btn');
+    if (pgmNoneBtnEl) {
+      pgmNoneBtnEl.addEventListener('click', async () => {
+        const res = await postApi('/api/pgm', { all: false });
+        if (res) showToast('Semua centang PGM dikosongkan');
+      });
+    }
 
     resetBtn.addEventListener('click', async () => {
       if (!resetBtn.classList.contains('danger-confirm')) {

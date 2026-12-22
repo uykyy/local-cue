@@ -87,7 +87,8 @@ function loadCameras() {
       const note = typeof saved.note === 'string'
         ? saved.note.trim().slice(0, 40)
         : def.note;
-      return { id: def.id, name, note };
+      const rotation = normalizeRotation(saved.rotation);
+      return { id: def.id, name, note, rotation };
     });
   } catch (err) {
     console.warn('[WARN] Gagal membaca ' + path.basename(CAMERAS_FILE) + ': ' + err.message);
@@ -100,6 +101,7 @@ function saveCameras() {
     id: cam.id,
     name: cam.name,
     note: cam.note,
+    rotation: normalizeRotation(cam.rotation),
   }));
   const payload = JSON.stringify({ updatedAt: Date.now(), cameras: data }, null, 2) + '\n';
   const tmpFile = CAMERAS_FILE + '.tmp';
@@ -119,11 +121,43 @@ function saveCameras() {
   }
 }
 
+const VALID_ROTATIONS = new Set([0, 90, 180, 270]);
+
+function normalizeRotation(val) {
+  if (val === 'auto' || val === null || val === undefined || val === '') return 'auto';
+  const n = Number(val);
+  return VALID_ROTATIONS.has(n) ? n : 'auto';
+}
+
+function parseRotationInput(val) {
+  if (val === 'auto') return 'auto';
+  if (val === 0 || val === 90 || val === 180 || val === 270) return val;
+  if (typeof val === 'string' && /^(0|90|180|270)$/.test(val.trim())) return Number(val.trim());
+  return null;
+}
+
+function normalizePgmIds(input) {
+  if (!Array.isArray(input)) return [];
+  const validIds = new Set(state.cameras.map((c) => c.id));
+  const seen = new Set();
+  for (const raw of input) {
+    const id = Number(raw);
+    if (Number.isInteger(id) && validIds.has(id)) seen.add(id);
+  }
+  return Array.from(seen).sort((a, b) => a - b);
+}
+
+function setPgmIds(input) {
+  state.pgmIds = normalizePgmIds(input);
+  state.pgmId = state.pgmIds.length ? state.pgmIds[0] : null;
+}
+
 const state = {
   version: 1,
   updatedAt: Date.now(),
-  cameras: loadCameras(),
+  cameras: loadCameras().map((cam) => ({ ...cam, rotation: normalizeRotation(cam.rotation) })),
   pgmId: null,
+  pgmIds: [],
   prvId: 1,
   cue: {
     id: 0,
@@ -287,6 +321,7 @@ function getSnapshot() {
     httpsPort: httpsEnabled ? HTTPS_PORT : null,
     cameras: state.cameras,
     pgmId: state.pgmId,
+    pgmIds: state.pgmIds.slice(),
     prvId: state.prvId,
     cue: state.cue,
     ping: state.ping,
@@ -721,8 +756,33 @@ async function handleApi(req, res, cleanPath, searchParams, isHttps) {
   }
 
   if (cleanPath === '/api/pgm') {
+    if (body.all === true) {
+      setPgmIds(state.cameras.map((c) => c.id));
+      state.prvId = null;
+      commitState();
+      sendJson(res, 200, { ok: true, state: getSnapshot() });
+      return;
+    }
+
+    if (body.all === false) {
+      setPgmIds([]);
+      commitState();
+      sendJson(res, 200, { ok: true, state: getSnapshot() });
+      return;
+    }
+
+    if (Array.isArray(body.ids)) {
+      setPgmIds(body.ids);
+      if (state.prvId !== null && state.pgmIds.includes(state.prvId)) {
+        state.prvId = null;
+      }
+      commitState();
+      sendJson(res, 200, { ok: true, state: getSnapshot() });
+      return;
+    }
+
     if (body.id === null || body.id === '' || body.id === 0) {
-      state.pgmId = null;
+      setPgmIds([]);
       commitState();
       sendJson(res, 200, { ok: true, state: getSnapshot() });
       return;
@@ -734,13 +794,27 @@ async function handleApi(req, res, cleanPath, searchParams, isHttps) {
       return;
     }
 
+    if (body.mode === 'toggle' || typeof body.active === 'boolean') {
+      const isActive = state.pgmIds.includes(cam.id);
+      const nextActive = typeof body.active === 'boolean' ? body.active : !isActive;
+      if (nextActive) {
+        setPgmIds(state.pgmIds.concat(cam.id));
+        if (state.prvId === cam.id) state.prvId = null;
+      } else {
+        setPgmIds(state.pgmIds.filter((id) => id !== cam.id));
+      }
+      commitState();
+      sendJson(res, 200, { ok: true, state: getSnapshot() });
+      return;
+    }
+
     if (body.swap && state.pgmId !== null && state.pgmId !== cam.id) {
       state.prvId = state.pgmId;
     } else if (state.prvId === cam.id) {
       state.prvId = null;
     }
 
-    state.pgmId = cam.id;
+    setPgmIds([cam.id]);
     commitState();
     sendJson(res, 200, { ok: true, state: getSnapshot() });
     return;
@@ -760,7 +834,7 @@ async function handleApi(req, res, cleanPath, searchParams, isHttps) {
       return;
     }
 
-    if (state.pgmId === cam.id) {
+    if (state.pgmIds.includes(cam.id)) {
       sendJson(res, 200, { ok: true, ignored: true, state: getSnapshot() });
       return;
     }
@@ -774,7 +848,7 @@ async function handleApi(req, res, cleanPath, searchParams, isHttps) {
   if (cleanPath === '/api/cut') {
     if (state.prvId !== null) {
       const oldPgm = state.pgmId;
-      state.pgmId = state.prvId;
+      setPgmIds([state.prvId]);
       state.prvId = oldPgm;
       commitState();
     }
@@ -783,7 +857,7 @@ async function handleApi(req, res, cleanPath, searchParams, isHttps) {
   }
 
   if (cleanPath === '/api/blackout') {
-    state.pgmId = null;
+    setPgmIds([]);
     if (body.clearPrv) {
       state.prvId = null;
     }
@@ -885,8 +959,26 @@ async function handleApi(req, res, cleanPath, searchParams, isHttps) {
     return;
   }
 
+  if (cleanPath === '/api/camera/rotation') {
+    const cam = findCamera(body.id);
+    if (!cam) {
+      sendJson(res, 400, { error: 'Kamera tidak ditemukan' });
+      return;
+    }
+    const rotation = parseRotationInput(body.rotation);
+    if (rotation === null) {
+      sendJson(res, 400, { error: 'Orientasi harus auto, 0, 90, 180, atau 270' });
+      return;
+    }
+    cam.rotation = rotation;
+    const saved = saveCameras();
+    commitState();
+    sendJson(res, 200, { ok: true, saved, state: getSnapshot() });
+    return;
+  }
+
   if (cleanPath === '/api/reset') {
-    state.pgmId = null;
+    setPgmIds([]);
     state.prvId = 1;
     clearCue();
     sendJson(res, 200, { ok: true, state: getSnapshot() });

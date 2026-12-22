@@ -692,9 +692,21 @@
       { id: 4, name: 'CAM 4', note: 'Angle Bebas' },
     ];
 
+    function getPgmIds(snap) {
+      if (snap && Array.isArray(snap.pgmIds)) {
+        return snap.pgmIds.map((v) => Number(v)).filter((n) => Number.isInteger(n));
+      }
+      if (snap && snap.pgmId !== null && snap.pgmId !== undefined) {
+        const n = Number(snap.pgmId);
+        return Number.isInteger(n) ? [n] : [];
+      }
+      return [];
+    }
+
     let currentState = {
       cameras: DEFAULT_CAMS,
       pgmId: null,
+      pgmIds: [],
       prvId: 1,
       cue: { id: 0, text: '', target: 'all', level: 'info', sentAt: 0, expiresAt: 0 },
       ping: { id: 0, target: 'all', sentAt: 0 },
@@ -946,16 +958,27 @@
       const activeCams = Object.values(onlineCams).reduce((a, b) => a + (Number(b) || 0), 0);
       clientsMeta.textContent = `${activeCams} kamera • ${snapshot.directors || 0} sutradara • ${snapshot.multiviews || 0} multiview`;
 
-      const pgmCam = findCam(snapshot.pgmId);
+      const pgmIds = getPgmIds(snapshot);
+      const pgmCams = pgmIds.map((id) => findCam(id)).filter(Boolean);
       const prvCam = findCam(snapshot.prvId);
-      pgmSummary.textContent = pgmCam ? pgmCam.name : 'OFF AIR';
+      if (pgmCams.length === 0) {
+        pgmSummary.textContent = 'OFF AIR';
+      } else if (pgmCams.length === 1) {
+        pgmSummary.textContent = pgmCams[0].name;
+      } else if (pgmCams.length === 2) {
+        pgmSummary.textContent = pgmCams.map((c) => c.name).join(' + ');
+      } else if (pgmCams.length >= cameras.length) {
+        pgmSummary.textContent = `SEMUA (${pgmCams.length})`;
+      } else {
+        pgmSummary.textContent = pgmCams.map((c) => `C${c.id}`).join('+');
+      }
       prvSummary.textContent = prvCam ? prvCam.name : 'KOSONG';
 
       cameras.forEach((cam) => {
         const tile = grid.querySelector(`[data-cam-id="${cam.id}"]`);
         if (!tile) return;
 
-        const isLive = snapshot.pgmId === cam.id;
+        const isLive = pgmIds.includes(cam.id);
         const isPrv = snapshot.prvId === cam.id;
         tile.classList.toggle('is-live', isLive);
         tile.classList.toggle('is-prv', !isLive && isPrv);
@@ -974,7 +997,8 @@
         }
 
         tile.querySelector('[data-role="name"]').textContent = cam.name || `CAM ${cam.id}`;
-        tile.querySelector('[data-role="note"]').textContent = cam.note || 'Siaga';
+        const rotTag = (cam.rotation !== undefined && cam.rotation !== null && cam.rotation !== 'auto' && cam.rotation !== '') ? ` • ${cam.rotation}°` : '';
+        tile.querySelector('[data-role="note"]').textContent = (cam.note || 'Siaga') + rotTag;
 
         const count = Number(onlineCams[String(cam.id)]) || 0;
         const onlineChip = tile.querySelector('[data-role="online-chip"]');
